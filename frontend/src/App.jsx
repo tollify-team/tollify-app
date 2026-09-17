@@ -1,15 +1,153 @@
-import { useState, useEffect } from 'react'
-import './App.css'
-import AuthPage from './AuthPage'
+import { useEffect, useState } from 'react';
+import './App.css';
+import AuthPage from './AuthPage';
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+).replace(/\/+$/, '');
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function restoreSession() {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/auth/me/`,
+          {
+            credentials: 'include',
+            cache: 'no-store',
+            signal: controller.signal,
+          }
+        );
+
+        if (response.status === 401) {
+          setUser(null);
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error('Session check failed.');
+        }
+
+        const data = await response.json();
+
+        if (!data.user) {
+          throw new Error('Missing user information.');
+        }
+
+        setUser(data.user);
+      } catch {
+        if (!controller.signal.aborted) {
+          setSessionError(
+            'Could not check your session. Make sure the backend is running.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    restoreSession();
+
+    return () => controller.abort();
+  }, []);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+
+    setLoggingOut(true);
+    setLogoutError('');
+
+    try {
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/auth/csrf/`,
+        {
+          credentials: 'include',
+          cache: 'no-store',
+        }
+      );
+
+      if (!csrfResponse.ok) {
+        throw new Error('CSRF request failed.');
+      }
+
+      const { csrfToken } = await csrfResponse.json();
+
+      if (!csrfToken) {
+        throw new Error('Missing CSRF token.');
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/auth/logout/`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'X-CSRFToken': csrfToken,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Logout failed.');
+      }
+
+      setUser(null);
+    } catch {
+      setLogoutError('Could not log out. Please try again.');
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  if (loading) {
+    return <p role="status">Checking your session...</p>;
+  }
+
+  if (sessionError) {
+    return (
+      <main>
+        <p role="alert">{sessionError}</p>
+        <button onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthPage
+        apiBaseUrl={API_BASE_URL}
+        onAuthSuccess={(data) => {
+          setLogoutError('');
+          setUser(data.user);
+        }}
+      />
+    );
+  }
+
   return (
-    <AuthPage
-      onAuthSuccess={(data, mode) => {
-        console.log('Authenticated:', data, mode)
-      }}
-    />
-  )
+    <main style={{ maxWidth: 720, margin: '60px auto', padding: 24 }}>
+      <h1>Welcome, {user.username}</h1>
+      <p>You are logged in as {user.email}.</p>
+
+      {logoutError && <p role="alert">{logoutError}</p>}
+
+      <button onClick={handleLogout} disabled={loggingOut}>
+        {loggingOut ? 'Logging out...' : 'Log out'}
+      </button>
+    </main>
+  );
 }
 
-export default App
+export default App;
