@@ -14,9 +14,23 @@ import './AuthPage.css';
  *
  */
 
-function getCsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
+async function getCsrfToken(apiBaseUrl) {
+  const response = await fetch(`${apiBaseUrl}/api/auth/csrf/`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new Error('Could not initialize authentication.');
+  }
+
+  const data = await response.json();
+
+  if (!data.csrfToken) {
+    throw new Error('Missing CSRF token.');
+  }
+
+  return data.csrfToken;
 }
 
 const PLATE_STATES = [
@@ -49,6 +63,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
   const [submitting, setSubmitting] = useState(false);
 
   function switchMode(nextMode) {
+    if(submitting) return ;
     setMode(nextMode);
     setFieldErrors({});
     setServerError('');
@@ -83,6 +98,8 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (submitting) return;
+  
     setServerError('');
     setSuccessMessage('');
 
@@ -107,13 +124,15 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
           };
 
     setSubmitting(true);
-    try {
+        try {
+      const csrfToken = await getCsrfToken(apiBaseUrl);
+
       const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRFToken': getCsrfToken(),
+          'X-CSRFToken': csrfToken,
         },
         body: JSON.stringify(payload),
       });
@@ -122,16 +141,50 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
 
       if (!res.ok) {
         if (data.errors) setFieldErrors(data.errors);
-        setServerError(data.detail || 'Something went wrong. Check the fields above and try again.');
+
+        setServerError(
+          data.error ||
+          data.detail ||
+          'Something went wrong. Please try again.'
+        );
         return;
       }
 
-      setSuccessMessage(
-        mode === 'login' ? 'Logged in. Redirecting to your dashboard\u2026' : 'Account created. You\u2019re all set.'
+      // Registration may create an account without logging it in.
+      // Verify the session before showing the authenticated screen.
+      const sessionResponse = await fetch(
+        `${apiBaseUrl}/api/auth/me/`,
+        {
+          credentials: 'include',
+          cache: 'no-store',
+        }
       );
-      if (onAuthSuccess) onAuthSuccess(data, mode);
-    } catch (err) {
-      setServerError('Couldn\u2019t reach the server. Check your connection and try again.');
+
+      if (mode === 'signup' && sessionResponse.status === 401) {
+        setLogin({ email: signup.email.trim(), password: '' });
+        setSignup(EMPTY_SIGNUP);
+        setMode('login');
+        setSuccessMessage('Account created. Please log in.');
+        return;
+      }
+
+      if (!sessionResponse.ok) {
+        throw new Error('Could not verify your session.');
+      }
+
+      const sessionData = await sessionResponse.json();
+
+      if (!sessionData.user) {
+        throw new Error('Missing user information.');
+      }
+
+      setLogin(EMPTY_LOGIN);
+      setSignup(EMPTY_SIGNUP);
+      onAuthSuccess?.(sessionData, mode);
+    } catch {
+      setServerError(
+        'Could not complete authentication. Check your connection and try again.'
+      );
     } finally {
       setSubmitting(false);
     }
