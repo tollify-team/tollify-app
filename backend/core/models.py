@@ -1,24 +1,24 @@
+from django.conf import settings
 from django.db import models
 
 
-class User(models.Model):
+class Profile(models.Model):
     ROLE_CHOICES = [
         ('individual', 'Individual'),
         ('fleet_manager', 'Fleet manager'),
     ]
 
-    name = models.CharField(max_length=150)
-    email = models.EmailField(unique=True)
-    password_hash = models.CharField(max_length=255)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='individual')
+    phone = models.CharField(max_length=20, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return self.name
+        return self.user.get_username()
 
 
 class Vehicle(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='vehicles')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='vehicles')
     license_plate = models.CharField(max_length=15)
     state = models.CharField(max_length=2)
     make = models.CharField(max_length=50, blank=True)
@@ -63,7 +63,7 @@ class Notification(models.Model):
         ('payment_confirmed', 'Payment confirmed'),
     ]
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
     transaction = models.ForeignKey(
         TollTransaction, on_delete=models.CASCADE, related_name='notifications',
         null=True, blank=True
@@ -84,7 +84,7 @@ class PaymentMethod(models.Model):
         ('bank_account', 'Bank account'),
     ]
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payment_methods')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='payment_methods')
     type = models.CharField(max_length=20, choices=TYPE_CHOICES)
     provider = models.CharField(max_length=50, blank=True)
     last4 = models.CharField(max_length=4)
@@ -96,7 +96,7 @@ class PaymentMethod(models.Model):
 
 class FleetOrganization(models.Model):
     name = models.CharField(max_length=150)
-    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='owned_fleets')
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='owned_fleets')
 
     def __str__(self):
         return self.name
@@ -109,7 +109,7 @@ class FleetMembership(models.Model):
     ]
 
     fleet = models.ForeignKey(FleetOrganization, on_delete=models.CASCADE, related_name='memberships')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='fleet_memberships')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='fleet_memberships')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='driver')
 
     class Meta:

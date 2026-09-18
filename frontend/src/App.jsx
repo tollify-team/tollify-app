@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 import AuthPage from './AuthPage';
+import Dashboard from './Dashboard';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
@@ -137,17 +138,13 @@ function App() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '60px auto', padding: 24 }}>
-      <h1>Welcome, {user.username}</h1>
-      <p>You are logged in as {user.email}.</p>
-
-      {logoutError && <p role="alert">{logoutError}</p>}
-
-      <button onClick={handleLogout} disabled={loggingOut}>
-        {loggingOut ? 'Logging out...' : 'Log out'}
-      </button>
-    </main>
-  );
+  <Dashboard
+    user={user}
+    onLogout={handleLogout}
+    loggingOut={loggingOut}
+    logoutError={logoutError}
+  />
+);
 }
 
 export default App;
