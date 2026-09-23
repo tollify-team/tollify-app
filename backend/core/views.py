@@ -29,7 +29,6 @@ class RegisterView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"message": "Account created successfully."}, status=status.HTTP_201_CREATED)
-    return JsonResponse({"status": "OK"})
 
 
 def user_data(user):
