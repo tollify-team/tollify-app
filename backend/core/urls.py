@@ -1,7 +1,12 @@
-from django.urls import path
+from django.urls import path, include
 
 from . import views
+from rest_framework.routers import SimpleRouter
 from .views import RegisterView
+from .views import VehicleViewSet
+
+router = SimpleRouter()
+router.register('vehicles', VehicleViewSet, basename='vehicle')
 
 urlpatterns = [
     path("health/", views.health_check, name="health_check"),
@@ -10,4 +15,5 @@ urlpatterns = [
     path("auth/login/", views.login_view, name="login"),
     path("auth/me/", views.me_view, name="me"),
     path("auth/logout/", views.logout_view, name="logout"),
+    path("", include(router.urls)),
 ]

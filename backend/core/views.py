@@ -10,6 +10,29 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib.auth import get_user_model
 
+from rest_framework import permissions, viewsets
+from rest_framework.authentication import SessionAuthentication
+ 
+from .models import Vehicle
+from .serializers import VehicleSerializer
+ 
+ 
+class VehicleViewSet(viewsets.ModelViewSet):
+    #GET    /api/vehicles/       list your vehicles
+    #POST   /api/vehicles/       add one
+    #PUT    /api/vehicles/<id>/  edit one
+    #DELETE /api/vehicles/<id>/  delete one  
+ 
+    serializer_class = VehicleSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+ 
+    def get_queryset(self):
+        return Vehicle.objects.filter(user=self.request.user).order_by('id')
+ 
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
 def health_check(request):
     return JsonResponse({'status': 'OK'})
 

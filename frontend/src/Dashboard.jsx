@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import './Dashboard.css';
+import VehiclesPage from './VehiclesPage';
+import { useVehicles } from './useVehicles';
 
 const tolls = [
     {
@@ -59,6 +61,27 @@ const alerts = [
     },
 ];
 
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
+
+const PAGE_HEADERS = {
+    'My Vehicles': {
+        title: 'My vehicles',
+        subtitle: 'Tollify watches for tolls on every plate you add here.',
+    },
+    'Toll History': {
+        title: 'Toll history',
+        subtitle: 'Every toll posted to your vehicles.',
+    },
+    Alerts: {
+        title: 'Alerts',
+        subtitle: 'Payment reminders and new toll notices.',
+    },
+    Settings: {
+        title: 'Settings',
+        subtitle: 'Review your account details.',
+    },
+};
+
 function StatusBadge({ status }) {
     const className = status.toLowerCase().replace(' ', '-');
 
@@ -69,13 +92,108 @@ function StatusBadge({ status }) {
     );
 }
 
+function TollTable({ rows }) {
+    return (
+        <div className="toll-table-wrapper">
+            <table className="toll-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Location</th>
+                        <th>Vehicle</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {rows.map((toll) => (
+                        <tr key={toll.id}>
+                            <td>
+                                <strong>{toll.date}</strong>
+                                <span>{toll.time}</span>
+                            </td>
+
+                            <td>
+                                <strong>{toll.location}</strong>
+                                <span>{toll.agency}</span>
+                            </td>
+
+                            <td>{toll.vehicle}</td>
+
+                            <td className="toll-amount">
+                                ${toll.amount.toFixed(2)}
+                            </td>
+
+                            <td>
+                                <StatusBadge status={toll.status} />
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function AlertList({ items }) {
+    return (
+        <div className="alert-list">
+            {items.map((alert) => (
+                <article
+                    key={alert.id}
+                    className={`alert-item alert-${alert.type}`}
+                >
+                    <span className="alert-indicator">
+                        {alert.type === 'warning' ? '!' : '✓'}
+                    </span>
+
+                    <div>
+                        <strong>{alert.title}</strong>
+                        <p>{alert.message}</p>
+                    </div>
+                </article>
+            ))}
+        </div>
+    );
+}
+
+function ComingSoonPage({ name }) {
+    return (
+        <div className="toll-section">
+            <div className="section-heading">
+                <h2>Coming soon</h2>
+            </div>
+
+            <p className="page-empty">
+                {name} isn't available yet. We're still working on it.
+            </p>
+        </div>
+    );
+}
+
 export default function Dashboard({
   user,
   onLogout,
   loggingOut,
   logoutError,
+  apiBaseUrl = '',
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
+    const [activeVehicleId, setActiveVehicleId] = useState(null);
+
+    const {
+        vehicles,
+        loading: vehiclesLoading,
+        loadError: vehiclesError,
+        reload,
+        addVehicle,
+        updateVehicle,
+        deleteVehicle,
+    } = useVehicles(apiBaseUrl);
+
+    const activeVehicle =
+        vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? null;
 
     const totalThisMonth = tolls.reduce(
         (total, toll) => total + toll.amount,
@@ -93,6 +211,147 @@ export default function Dashboard({
 
     const firstName = user?.first_name || 'Driver';
 
+    function renderPage() {
+        switch (activePage) {
+            case 'My Vehicles':
+                return (
+                    <VehiclesPage
+                        vehicles={vehicles}
+                        loading={vehiclesLoading}
+                        loadError={vehiclesError}
+                        onReload={reload}
+                        onAdd={addVehicle}
+                        onUpdate={updateVehicle}
+                        onDelete={deleteVehicle}
+                        activeVehicleId={activeVehicle?.id ?? null}
+                        onSelectActive={setActiveVehicleId}
+                    />
+                );
+
+            case 'Toll History':
+                return <ComingSoonPage name="Toll history" />;
+
+            case 'Alerts':
+                return <ComingSoonPage name="Alerts" />;
+
+            case 'Settings':
+                return <ComingSoonPage name="Settings" />;
+
+            default:
+                return (
+                    <>
+                        <section className="vehicle-bar">
+
+                            <div>
+                                <span className="vehicle-label">ACTIVE VEHICLE</span>
+                                {activeVehicle ? (
+                                    <>
+                                        <strong>{activeVehicle.license_plate}</strong>
+                                        <span className="vehicle-state">{activeVehicle.state}</span>
+                                    </>
+                                ) : (
+                                    <strong>No vehicle yet</strong>
+                                )}
+                            </div>
+
+                            <button onClick={() => setActivePage('My Vehicles')}>
+                                {vehicles.length ? 'Change vehicle' : 'Add vehicle'}
+                            </button>
+
+                        </section>
+
+                        <section className="stat-grid">
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Tolls this month</span>
+                                    <span className="stat-icon">$</span>
+                                </div>
+
+                                <strong>${totalThisMonth.toFixed(2)}</strong>
+                                <p>{tolls.length} toll transactions</p>
+                            </article>
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Amount due</span>
+                                    <span className="stat-icon stat-icon--yellow">!</span>
+                                </div>
+
+                                <strong>${amountDue.toFixed(2)}</strong>
+                                <p>{unpaidTolls.length} tolls need attention</p>
+                            </article>
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Vehicles</span>
+                                    <span className="stat-icon">V</span>
+                                </div>
+
+                                <strong>{vehicles.length}</strong>
+                                <p>
+                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'} currently tracked
+                                </p>
+                            </article>
+
+                        </section>
+
+                        <section className="dashboard-content">
+
+                            <div className="toll-section">
+
+                                <div className="section-heading">
+                                    <div>
+                                        <p className="section-kicker">ACTIVITY</p>
+                                        <h2>Recent tolls</h2>
+                                    </div>
+
+                                    <button
+                                        className="text-button"
+                                    >
+                                        View all
+                                    </button>
+                                </div>
+
+                                <TollTable rows={tolls} />
+
+                            </div>
+
+                            <aside className="alerts-panel">
+
+                                <div className="section-heading">
+                                    <div>
+                                        <p className="section-kicker">NOTIFICATIONS</p>
+                                        <h2>Recent alerts</h2>
+                                    </div>
+                                </div>
+
+                                <AlertList items={alerts} />
+
+                                <button
+                                    className="alert-button"
+                                >
+                                    View all alerts
+                                </button>
+
+                            </aside>
+
+                        </section>
+                    </>
+                );
+        }
+    }
+
+    const eyebrow = activePage === 'Dashboard' ? 'OVERVIEW' : activePage.toUpperCase();
+
+    const pageHeader =
+        activePage === 'Dashboard'
+            ? {
+                  title: `Welcome back, ${firstName}.`,
+                  subtitle: "Here's what's happening with your toll activity.",
+              }
+            : PAGE_HEADERS[activePage];
+
     return (
         <div className="dashboard-page">
 
@@ -105,24 +364,24 @@ export default function Dashboard({
 
                 <nav className="dashboard-nav">
 
-                    {['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'].map(
-                        (item) => (
-                            <button
-                                key={item}
-                                className={activePage === item ? 'active' : ''}
-                                onClick={() => setActivePage(item)}
-                            >
-                                <span className="nav-marker" />
-                                {item}
-                            </button>
-                        )
-                    )}
+                    {NAV_ITEMS.map((item) => (
+                        <button
+                            key={item}
+                            className={activePage === item ? 'active' : ''}
+                            aria-current={activePage === item ? 'page' : undefined}
+                            onClick={() => setActivePage(item)}
+                        >
+                            <span className="nav-marker" />
+                            {item}
+                        </button>
+                    ))}
 
                 </nav>
 
                 <div className="sidebar-bottom">
                     <button
                         className={activePage === 'Settings' ? 'active' : ''}
+                        aria-current={activePage === 'Settings' ? 'page' : undefined}
                         onClick={() => setActivePage('Settings')}
                     >
                         <span className="nav-marker" />
@@ -160,16 +419,17 @@ export default function Dashboard({
                 <header className="dashboard-header">
 
                     <div>
-                        <p className="dashboard-eyebrow">OVERVIEW</p>
-                        <h1>Welcome back, {firstName}.</h1>
-                        <p className="dashboard-subtitle">
-                            Here's what's happening with your toll activity.
-                        </p>
+                        <p className="dashboard-eyebrow">{eyebrow}</p>
+                        <h1>{pageHeader.title}</h1>
+                        <p className="dashboard-subtitle">{pageHeader.subtitle}</p>
                     </div>
 
                     <div className="header-actions">
 
-                        <button className="notification-button" aria-label="Notifications">
+                        <button
+                            className="notification-button"
+                            aria-label="Notifications"
+                        >
                             <span className="notification-dot" />
                             ♢
                         </button>
@@ -182,147 +442,7 @@ export default function Dashboard({
 
                 </header>
 
-                <section className="vehicle-bar">
-
-                    <div>
-                        <span className="vehicle-label">ACTIVE VEHICLE</span>
-                        <strong>ABC-1234</strong>
-                        <span className="vehicle-state">WI</span>
-                    </div>
-
-                    <button>Change vehicle</button>
-
-                </section>
-
-                <section className="stat-grid">
-
-                    <article className="stat-card">
-                        <div className="stat-top">
-                            <span>Tolls this month</span>
-                            <span className="stat-icon">$</span>
-                        </div>
-
-                        <strong>${totalThisMonth.toFixed(2)}</strong>
-                        <p>{tolls.length} toll transactions</p>
-                    </article>
-
-                    <article className="stat-card">
-                        <div className="stat-top">
-                            <span>Amount due</span>
-                            <span className="stat-icon stat-icon--yellow">!</span>
-                        </div>
-
-                        <strong>${amountDue.toFixed(2)}</strong>
-                        <p>{unpaidTolls.length} tolls need attention</p>
-                    </article>
-
-                    <article className="stat-card">
-                        <div className="stat-top">
-                            <span>Vehicles</span>
-                            <span className="stat-icon">V</span>
-                        </div>
-
-                        <strong>1</strong>
-                        <p>vehicle currently tracked</p>
-                    </article>
-
-                </section>
-
-                <section className="dashboard-content">
-
-                    <div className="toll-section">
-
-                        <div className="section-heading">
-                            <div>
-                                <p className="section-kicker">ACTIVITY</p>
-                                <h2>Recent tolls</h2>
-                            </div>
-
-                            <button className="text-button">
-                                View all
-                            </button>
-                        </div>
-
-                        <div className="toll-table-wrapper">
-
-                            <table className="toll-table">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Location</th>
-                                        <th>Vehicle</th>
-                                        <th>Amount</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                    {tolls.map((toll) => (
-                                        <tr key={toll.id}>
-                                            <td>
-                                                <strong>{toll.date}</strong>
-                                                <span>{toll.time}</span>
-                                            </td>
-
-                                            <td>
-                                                <strong>{toll.location}</strong>
-                                                <span>{toll.agency}</span>
-                                            </td>
-
-                                            <td>{toll.vehicle}</td>
-
-                                            <td className="toll-amount">
-                                                ${toll.amount.toFixed(2)}
-                                            </td>
-
-                                            <td>
-                                                <StatusBadge status={toll.status} />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-
-                        </div>
-
-                    </div>
-
-                    <aside className="alerts-panel">
-
-                        <div className="section-heading">
-                            <div>
-                                <p className="section-kicker">NOTIFICATIONS</p>
-                                <h2>Recent alerts</h2>
-                            </div>
-                        </div>
-
-                        <div className="alert-list">
-
-                            {alerts.map((alert) => (
-                                <article
-                                    key={alert.id}
-                                    className={`alert-item alert-${alert.type}`}
-                                >
-                                    <span className="alert-indicator">
-                                        {alert.type === 'warning' ? '!' : '✓'}
-                                    </span>
-
-                                    <div>
-                                        <strong>{alert.title}</strong>
-                                        <p>{alert.message}</p>
-                                    </div>
-                                </article>
-                            ))}
-
-                        </div>
-
-                        <button className="alert-button">
-                            View all alerts
-                        </button>
-
-                    </aside>
-
-                </section>
+                {renderPage()}
 
             </main>
 

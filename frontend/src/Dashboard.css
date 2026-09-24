@@ -687,7 +687,6 @@
 }
 
 
-/* ---------------- RESPONSIVE ---------------- */
 
 @media (max-width: 1050px) {
   .dashboard-content {
@@ -762,4 +761,95 @@
   .vehicle-bar button {
     font-size: 0.68rem;
   }
+}
+
+.filter-row {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.filter-row button {
+  border: 1px solid var(--fog-200);
+  border-radius: 20px;
+
+  background: white;
+  color: var(--ink-600);
+
+  padding: 0.35rem 0.8rem;
+
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.filter-row button:hover {
+  border-color: var(--sign-green);
+}
+
+.filter-row button.is-selected {
+  background: var(--sign-green);
+  border-color: var(--sign-green);
+  color: white;
+}
+
+.filter-row button:focus-visible,
+.dashboard-nav button:focus-visible,
+.sidebar-bottom button:focus-visible {
+  outline: 2px solid var(--lane-yellow);
+  outline-offset: 2px;
+}
+
+
+.page-empty {
+  margin: 0;
+  padding: 1.4rem 1.2rem;
+
+  color: var(--ink-600);
+  font-size: 0.85rem;
+}
+
+.alerts-panel--page {
+  max-width: 760px;
+}
+
+.alerts-panel--page .alert-list {
+  padding: 0 1.2rem;
+}
+
+.alerts-panel--page .alert-item:last-child {
+  border-bottom: none;
+}
+
+
+.settings-panel {
+  max-width: 760px;
+}
+
+.settings-list {
+  margin: 0;
+  padding: 0 1.2rem;
+}
+
+.settings-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+
+  padding: 0.9rem 0;
+
+  border-bottom: 1px solid var(--fog-200);
+  font-size: 0.85rem;
+}
+
+.settings-list dt {
+  color: var(--ink-600);
+}
+
+.settings-list dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
