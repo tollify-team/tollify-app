@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
 
 
 class Profile(models.Model):
@@ -18,12 +20,26 @@ class Profile(models.Model):
 
 
 class Vehicle(models.Model):
+    class VehicleClass(models.TextChoices):
+        PASSENGER = 'passenger', 'Passenger car or SUV'
+        PICKUP = 'pickup', 'Pickup truck'
+        VAN = 'van', 'Van'
+        MOTORCYCLE = 'motorcycle', 'Motorcycle'
+        RV = 'rv', 'RV or motorhome'
+        TRUCK = 'truck', 'Commercial truck'
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='vehicles')
     license_plate = models.CharField(max_length=15)
     state = models.CharField(max_length=2)
     make = models.CharField(max_length=50, blank=True)
     model = models.CharField(max_length=50, blank=True)
     nickname = models.CharField(max_length=50, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    vehicle_class = models.CharField(
+        max_length=20,
+        choices=VehicleClass.choices,
+        default=VehicleClass.PASSENGER,
+    )
+    is_rental = models.BooleanField(default=False)
 
     def __str__(self):
         return f'{self.license_plate} ({self.state})'

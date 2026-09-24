@@ -1,311 +1,451 @@
 import React, { useState } from 'react';
 import './Dashboard.css';
+import VehiclesPage from './VehiclesPage';
+import { useVehicles } from './useVehicles';
 
 const tolls = [
-  {
-    id: 1,
-    date: 'Sep 16, 2026',
-    time: '4:32 PM',
-    location: 'I-294 / Touhy Ave',
-    agency: 'Illinois Tollway',
-    vehicle: 'ABC-1234',
-    amount: 4.75,
-    status: 'Unpaid',
-  },
-  {
-    id: 2,
-    date: 'Sep 12, 2026',
-    time: '11:18 AM',
-    location: 'I-90 / Jane Addams',
-    agency: 'Illinois Tollway',
-    vehicle: 'ABC-1234',
-    amount: 3.80,
-    status: 'Paid',
-  },
-  {
-    id: 3,
-    date: 'Sep 8, 2026',
-    time: '7:46 PM',
-    location: 'Indiana Toll Road',
-    agency: 'ITRCC',
-    vehicle: 'ABC-1234',
-    amount: 6.25,
-    status: 'Due Soon',
-  },
-  {
-    id: 4,
-    date: 'Sep 2, 2026',
-    time: '2:05 PM',
-    location: 'Chicago Skyway',
-    agency: 'Skyway',
-    vehicle: 'ABC-1234',
-    amount: 7.20,
-    status: 'Paid',
-  },
+    {
+        id: 1,
+        date: 'Sep 16, 2026',
+        time: '4:32 PM',
+        location: 'I-294 / Touhy Ave',
+        agency: 'Illinois Tollway',
+        vehicle: 'ABC-1234',
+        amount: 4.75,
+        status: 'Unpaid',
+    },
+    {
+        id: 2,
+        date: 'Sep 12, 2026',
+        time: '11:18 AM',
+        location: 'I-90 / Jane Addams',
+        agency: 'Illinois Tollway',
+        vehicle: 'ABC-1234',
+        amount: 3.80,
+        status: 'Paid',
+    },
+    {
+        id: 3,
+        date: 'Sep 8, 2026',
+        time: '7:46 PM',
+        location: 'Indiana Toll Road',
+        agency: 'ITRCC',
+        vehicle: 'ABC-1234',
+        amount: 6.25,
+        status: 'Due Soon',
+    },
+    {
+        id: 4,
+        date: 'Sep 2, 2026',
+        time: '2:05 PM',
+        location: 'Chicago Skyway',
+        agency: 'Skyway',
+        vehicle: 'ABC-1234',
+        amount: 7.20,
+        status: 'Paid',
+    },
 ];
 
 const alerts = [
-  {
-    id: 1,
-    type: 'warning',
-    title: 'Payment due soon',
-    message: '$6.25 toll on Indiana Toll Road is due Sep 20.',
-  },
-  {
-    id: 2,
-    type: 'new',
-    title: 'New toll detected',
-    message: 'A $4.75 toll was posted from I-294 / Touhy Ave.',
-  },
+    {
+        id: 1,
+        type: 'warning',
+        title: 'Payment due soon',
+        message: '$6.25 toll on Indiana Toll Road is due Sep 20.',
+    },
+    {
+        id: 2,
+        type: 'new',
+        title: 'New toll detected',
+        message: 'A $4.75 toll was posted from I-294 / Touhy Ave.',
+    },
 ];
 
-function StatusBadge({ status }) {
-  const className = status.toLowerCase().replace(' ', '-');
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
 
-  return (
-    <span className={`status-badge status-${className}`}>
-      {status}
-    </span>
-  );
+const PAGE_HEADERS = {
+    'My Vehicles': {
+        title: 'My vehicles',
+        subtitle: 'Tollify watches for tolls on every plate you add here.',
+    },
+    'Toll History': {
+        title: 'Toll history',
+        subtitle: 'Every toll posted to your vehicles.',
+    },
+    Alerts: {
+        title: 'Alerts',
+        subtitle: 'Payment reminders and new toll notices.',
+    },
+    Settings: {
+        title: 'Settings',
+        subtitle: 'Review your account details.',
+    },
+};
+
+function StatusBadge({ status }) {
+    const className = status.toLowerCase().replace(' ', '-');
+
+    return (
+        <span className={`status-badge status-${className}`}>
+            {status}
+        </span>
+    );
 }
 
-export default function Dashboard({ user }) {
-  const [activePage, setActivePage] = useState('Dashboard');
-
-  const totalThisMonth = tolls.reduce(
-    (total, toll) => total + toll.amount,
-    0
-  );
-
-  const unpaidTolls = tolls.filter(
-    (toll) => toll.status === 'Unpaid' || toll.status === 'Due Soon'
-  );
-
-  const amountDue = unpaidTolls.reduce(
-    (total, toll) => total + toll.amount,
-    0
-  );
-
-  const firstName = user?.first_name || 'Driver';
-
-  return (
-    <div className="dashboard-page">
-
-      <aside className="dashboard-sidebar">
-
-        <div className="dashboard-brand">
-          <span className="dashboard-brand__shield">T</span>
-          <span>Tollify</span>
-        </div>
-
-        <nav className="dashboard-nav">
-
-          {['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'].map(
-            (item) => (
-              <button
-                key={item}
-                className={activePage === item ? 'active' : ''}
-                onClick={() => setActivePage(item)}
-              >
-                <span className="nav-marker" />
-                {item}
-              </button>
-            )
-          )}
-
-        </nav>
-
-        <div className="sidebar-bottom">
-          <button
-            className={activePage === 'Settings' ? 'active' : ''}
-            onClick={() => setActivePage('Settings')}
-          >
-            <span className="nav-marker" />
-            Settings
-          </button>
-
-          <div className="sidebar-road">
-            <span />
-            <span />
-            <span />
-          </div>
-
-          <p>Toll awareness across every road.</p>
-        </div>
-
-      </aside>
-
-      <main className="dashboard-main">
-
-        <header className="dashboard-header">
-
-          <div>
-            <p className="dashboard-eyebrow">OVERVIEW</p>
-            <h1>Welcome back, {firstName}.</h1>
-            <p className="dashboard-subtitle">
-              Here's what's happening with your toll activity.
-            </p>
-          </div>
-
-          <div className="header-actions">
-
-            <button className="notification-button" aria-label="Notifications">
-              <span className="notification-dot" />
-              ♢
-            </button>
-
-            <div className="user-avatar">
-              {firstName.charAt(0).toUpperCase()}
-            </div>
-
-          </div>
-
-        </header>
-
-        <section className="vehicle-bar">
-
-          <div>
-            <span className="vehicle-label">ACTIVE VEHICLE</span>
-            <strong>ABC-1234</strong>
-            <span className="vehicle-state">WI</span>
-          </div>
-
-          <button>Change vehicle</button>
-
-        </section>
-
-        <section className="stat-grid">
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Tolls this month</span>
-              <span className="stat-icon">$</span>
-            </div>
-
-            <strong>${totalThisMonth.toFixed(2)}</strong>
-            <p>{tolls.length} toll transactions</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Amount due</span>
-              <span className="stat-icon stat-icon--yellow">!</span>
-            </div>
-
-            <strong>${amountDue.toFixed(2)}</strong>
-            <p>{unpaidTolls.length} tolls need attention</p>
-          </article>
-
-          <article className="stat-card">
-            <div className="stat-top">
-              <span>Vehicles</span>
-              <span className="stat-icon">V</span>
-            </div>
-
-            <strong>1</strong>
-            <p>vehicle currently tracked</p>
-          </article>
-
-        </section>
-
-        <section className="dashboard-content">
-
-          <div className="toll-section">
-
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">ACTIVITY</p>
-                <h2>Recent tolls</h2>
-              </div>
-
-              <button className="text-button">
-                View all
-              </button>
-            </div>
-
-            <div className="toll-table-wrapper">
-
-              <table className="toll-table">
+function TollTable({ rows }) {
+    return (
+        <div className="toll-table-wrapper">
+            <table className="toll-table">
                 <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Location</th>
-                    <th>Vehicle</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                  </tr>
+                    <tr>
+                        <th>Date</th>
+                        <th>Location</th>
+                        <th>Vehicle</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
                 </thead>
 
                 <tbody>
-                  {tolls.map((toll) => (
-                    <tr key={toll.id}>
-                      <td>
-                        <strong>{toll.date}</strong>
-                        <span>{toll.time}</span>
-                      </td>
+                    {rows.map((toll) => (
+                        <tr key={toll.id}>
+                            <td>
+                                <strong>{toll.date}</strong>
+                                <span>{toll.time}</span>
+                            </td>
 
-                      <td>
-                        <strong>{toll.location}</strong>
-                        <span>{toll.agency}</span>
-                      </td>
+                            <td>
+                                <strong>{toll.location}</strong>
+                                <span>{toll.agency}</span>
+                            </td>
 
-                      <td>{toll.vehicle}</td>
+                            <td>{toll.vehicle}</td>
 
-                      <td className="toll-amount">
-                        ${toll.amount.toFixed(2)}
-                      </td>
+                            <td className="toll-amount">
+                                ${toll.amount.toFixed(2)}
+                            </td>
 
-                      <td>
-                        <StatusBadge status={toll.status} />
-                      </td>
-                    </tr>
-                  ))}
+                            <td>
+                                <StatusBadge status={toll.status} />
+                            </td>
+                        </tr>
+                    ))}
                 </tbody>
-              </table>
+            </table>
+        </div>
+    );
+}
 
-            </div>
-
-          </div>
-
-          <aside className="alerts-panel">
-
-            <div className="section-heading">
-              <div>
-                <p className="section-kicker">NOTIFICATIONS</p>
-                <h2>Recent alerts</h2>
-              </div>
-            </div>
-
-            <div className="alert-list">
-
-              {alerts.map((alert) => (
+function AlertList({ items }) {
+    return (
+        <div className="alert-list">
+            {items.map((alert) => (
                 <article
-                  key={alert.id}
-                  className={`alert-item alert-${alert.type}`}
+                    key={alert.id}
+                    className={`alert-item alert-${alert.type}`}
                 >
-                  <span className="alert-indicator">
-                    {alert.type === 'warning' ? '!' : '✓'}
-                  </span>
+                    <span className="alert-indicator">
+                        {alert.type === 'warning' ? '!' : '✓'}
+                    </span>
 
-                  <div>
-                    <strong>{alert.title}</strong>
-                    <p>{alert.message}</p>
-                  </div>
+                    <div>
+                        <strong>{alert.title}</strong>
+                        <p>{alert.message}</p>
+                    </div>
                 </article>
-              ))}
+            ))}
+        </div>
+    );
+}
 
+function ComingSoonPage({ name }) {
+    return (
+        <div className="toll-section">
+            <div className="section-heading">
+                <h2>Coming soon</h2>
             </div>
 
-            <button className="alert-button">
-              View all alerts
-            </button>
+            <p className="page-empty">
+                {name} isn't available yet. We're still working on it.
+            </p>
+        </div>
+    );
+}
 
-          </aside>
+export default function Dashboard({
+  user,
+  onLogout,
+  loggingOut,
+  logoutError,
+  apiBaseUrl = '',
+}) {
+    const [activePage, setActivePage] = useState('Dashboard');
+    const [activeVehicleId, setActiveVehicleId] = useState(null);
 
-        </section>
+    const {
+        vehicles,
+        loading: vehiclesLoading,
+        loadError: vehiclesError,
+        reload,
+        addVehicle,
+        updateVehicle,
+        deleteVehicle,
+    } = useVehicles(apiBaseUrl);
 
-      </main>
+    const activeVehicle =
+        vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? null;
 
-    </div>
-  );
+    const totalThisMonth = tolls.reduce(
+        (total, toll) => total + toll.amount,
+        0
+    );
+
+    const unpaidTolls = tolls.filter(
+        (toll) => toll.status === 'Unpaid' || toll.status === 'Due Soon'
+    );
+
+    const amountDue = unpaidTolls.reduce(
+        (total, toll) => total + toll.amount,
+        0
+    );
+
+    const firstName = user?.first_name || 'Driver';
+
+    function renderPage() {
+        switch (activePage) {
+            case 'My Vehicles':
+                return (
+                    <VehiclesPage
+                        vehicles={vehicles}
+                        loading={vehiclesLoading}
+                        loadError={vehiclesError}
+                        onReload={reload}
+                        onAdd={addVehicle}
+                        onUpdate={updateVehicle}
+                        onDelete={deleteVehicle}
+                        activeVehicleId={activeVehicle?.id ?? null}
+                        onSelectActive={setActiveVehicleId}
+                    />
+                );
+
+            case 'Toll History':
+                return <ComingSoonPage name="Toll history" />;
+
+            case 'Alerts':
+                return <ComingSoonPage name="Alerts" />;
+
+            case 'Settings':
+                return <ComingSoonPage name="Settings" />;
+
+            default:
+                return (
+                    <>
+                        <section className="vehicle-bar">
+
+                            <div>
+                                <span className="vehicle-label">ACTIVE VEHICLE</span>
+                                {activeVehicle ? (
+                                    <>
+                                        <strong>{activeVehicle.license_plate}</strong>
+                                        <span className="vehicle-state">{activeVehicle.state}</span>
+                                    </>
+                                ) : (
+                                    <strong>No vehicle yet</strong>
+                                )}
+                            </div>
+
+                            <button onClick={() => setActivePage('My Vehicles')}>
+                                {vehicles.length ? 'Change vehicle' : 'Add vehicle'}
+                            </button>
+
+                        </section>
+
+                        <section className="stat-grid">
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Tolls this month</span>
+                                    <span className="stat-icon">$</span>
+                                </div>
+
+                                <strong>${totalThisMonth.toFixed(2)}</strong>
+                                <p>{tolls.length} toll transactions</p>
+                            </article>
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Amount due</span>
+                                    <span className="stat-icon stat-icon--yellow">!</span>
+                                </div>
+
+                                <strong>${amountDue.toFixed(2)}</strong>
+                                <p>{unpaidTolls.length} tolls need attention</p>
+                            </article>
+
+                            <article className="stat-card">
+                                <div className="stat-top">
+                                    <span>Vehicles</span>
+                                    <span className="stat-icon">V</span>
+                                </div>
+
+                                <strong>{vehicles.length}</strong>
+                                <p>
+                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'} currently tracked
+                                </p>
+                            </article>
+
+                        </section>
+
+                        <section className="dashboard-content">
+
+                            <div className="toll-section">
+
+                                <div className="section-heading">
+                                    <div>
+                                        <p className="section-kicker">ACTIVITY</p>
+                                        <h2>Recent tolls</h2>
+                                    </div>
+
+                                    <button
+                                        className="text-button"
+                                    >
+                                        View all
+                                    </button>
+                                </div>
+
+                                <TollTable rows={tolls} />
+
+                            </div>
+
+                            <aside className="alerts-panel">
+
+                                <div className="section-heading">
+                                    <div>
+                                        <p className="section-kicker">NOTIFICATIONS</p>
+                                        <h2>Recent alerts</h2>
+                                    </div>
+                                </div>
+
+                                <AlertList items={alerts} />
+
+                                <button
+                                    className="alert-button"
+                                >
+                                    View all alerts
+                                </button>
+
+                            </aside>
+
+                        </section>
+                    </>
+                );
+        }
+    }
+
+    const eyebrow = activePage === 'Dashboard' ? 'OVERVIEW' : activePage.toUpperCase();
+
+    const pageHeader =
+        activePage === 'Dashboard'
+            ? {
+                  title: `Welcome back, ${firstName}.`,
+                  subtitle: "Here's what's happening with your toll activity.",
+              }
+            : PAGE_HEADERS[activePage];
+
+    return (
+        <div className="dashboard-page">
+
+            <aside className="dashboard-sidebar">
+
+                <div className="dashboard-brand">
+                    <span className="dashboard-brand__shield">T</span>
+                    <span>Tollify</span>
+                </div>
+
+                <nav className="dashboard-nav">
+
+                    {NAV_ITEMS.map((item) => (
+                        <button
+                            key={item}
+                            className={activePage === item ? 'active' : ''}
+                            aria-current={activePage === item ? 'page' : undefined}
+                            onClick={() => setActivePage(item)}
+                        >
+                            <span className="nav-marker" />
+                            {item}
+                        </button>
+                    ))}
+
+                </nav>
+
+                <div className="sidebar-bottom">
+                    <button
+                        className={activePage === 'Settings' ? 'active' : ''}
+                        aria-current={activePage === 'Settings' ? 'page' : undefined}
+                        onClick={() => setActivePage('Settings')}
+                    >
+                        <span className="nav-marker" />
+                        Settings
+                    </button>
+
+                    <button
+                        className="logout-nav"
+                        onClick={onLogout}
+                        disabled={loggingOut}
+                    >
+                        <span className="nav-marker" />
+                        {loggingOut ? 'Logging out...' : 'Log out'}
+                    </button>
+
+                    {logoutError && (
+                        <p className="logout-error" role="alert">
+                            {logoutError}
+                        </p>
+                    )}
+
+                    <div className="sidebar-road">
+                        <span />
+                        <span />
+                        <span />
+                    </div>
+
+                    <p>Toll awareness across every road.</p>
+                </div>
+
+            </aside>
+
+            <main className="dashboard-main">
+
+                <header className="dashboard-header">
+
+                    <div>
+                        <p className="dashboard-eyebrow">{eyebrow}</p>
+                        <h1>{pageHeader.title}</h1>
+                        <p className="dashboard-subtitle">{pageHeader.subtitle}</p>
+                    </div>
+
+                    <div className="header-actions">
+
+                        <button
+                            className="notification-button"
+                            aria-label="Notifications"
+                        >
+                            <span className="notification-dot" />
+                            ♢
+                        </button>
+
+                        <div className="user-avatar">
+                            {firstName.charAt(0).toUpperCase()}
+                        </div>
+
+                    </div>
+
+                </header>
+
+                {renderPage()}
+
+            </main>
+
+        </div>
+    );
 }
