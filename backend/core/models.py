@@ -14,8 +14,6 @@ class Profile(models.Model):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='individual')
     phone = models.CharField(max_length=20, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    make = models.CharField(max_length=50, blank=True, default='')
-    model = models.CharField(max_length=50, blank=True, default='')
 
     def __str__(self):
         return self.user.get_username()
