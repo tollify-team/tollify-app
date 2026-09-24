@@ -140,12 +140,26 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (data.errors) setFieldErrors(data.errors);
+        // DRF returns { field: ["msg", ...] }; the login view returns { error: "..." }
+        const { error, detail, errors, ...rest } = data;
+        const raw = errors || rest;
 
+        const FIELD_MAP = {
+          first_name: 'firstName',
+          last_name: 'lastName',
+          license_plate: 'licensePlate',
+          plate_state: 'plateState',
+        };
+
+        const mapped = {};
+        for (const [key, val] of Object.entries(raw)) {
+          mapped[FIELD_MAP[key] || key] = Array.isArray(val) ? val.join(' ') : String(val);
+        }
+
+        setFieldErrors(mapped);
         setServerError(
-          data.error ||
-          data.detail ||
-          'Something went wrong. Please try again.'
+          error || detail ||
+          (Object.keys(mapped).length ? 'Please fix the highlighted fields.' : 'Something went wrong. Please try again.')
         );
         return;
       }
