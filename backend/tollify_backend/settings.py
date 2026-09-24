@@ -139,3 +139,8 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
 ]
+
+# Session timeout
+SESSION_COOKIE_AGE = 900  # 15 minutes, 900 in seconds
+SESSION_SAVE_EVERY_REQUEST = True  # resets the timeout on activity (sliding expiration)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # keep False so timeout is time-based, not just "closed the tab"
