@@ -2,10 +2,12 @@ from django.urls import path, include
 from rest_framework.routers import SimpleRouter
 
 from . import views
-from .views import RegisterView, VehicleViewSet
+from .views import RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet
 
 router = SimpleRouter()
 router.register('vehicles', VehicleViewSet, basename='vehicle')
+router.register('tolls', TollTransactionViewSet, basename='toll')
+router.register('notifications', NotificationViewSet, basename='notification')
 
 urlpatterns = [
     path("health/", views.health_check, name="health_check"),
