@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-
 export default function TollHistoryPage({
   tolls,
   vehicles,
@@ -50,7 +49,6 @@ export default function TollHistoryPage({
       </div>
     );
   }
-
   if (loadError) {
     return (
       <div className="toll-section">
@@ -63,13 +61,11 @@ export default function TollHistoryPage({
       </div>
     );
   }
-
   return (
     <div className="toll-section toll-history-page">
       <div className="toll-history-controls">
         <div>
           <span className="filter-label">STATUS</span>
-
           <div className="filter-row">
             {['all', 'paid', 'unpaid', 'pending'].map((status) => (
               <button
@@ -92,7 +88,6 @@ export default function TollHistoryPage({
             onChange={(event) => setVehicleFilter(event.target.value)}
           >
             <option value="all">All vehicles</option>
-
             {vehicles.map((vehicle) => (
               <option key={vehicle.id} value={String(vehicle.id)}>
                 {vehicle.license_plate} — {vehicle.state}
@@ -101,7 +96,6 @@ export default function TollHistoryPage({
           </select>
         </div>
       </div>
-
       {filteredTolls.length === 0 ? (
         <p className="page-empty">
           No toll transactions match these filters.
@@ -118,24 +112,20 @@ export default function TollHistoryPage({
                 <th>Status</th>
               </tr>
             </thead>
-
             <tbody>
               {filteredTolls.map((toll) => {
                 const formatted = formatDate(toll.timestamp);
                 const status = formatStatus(toll.status);
-
                 return (
                   <tr key={toll.id}>
                     <td>
                       <strong>{formatted.date}</strong>
                       <span>{formatted.time}</span>
                     </td>
-
                     <td>
                       <strong>{toll.location}</strong>
                       <span>{toll.agency_name}</span>
                     </td>
-
                     <td>
                       <strong>{toll.vehicle_plate}</strong>
                       <span>{toll.vehicle_state}</span>

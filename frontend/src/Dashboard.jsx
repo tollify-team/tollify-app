@@ -1,25 +1,9 @@
 import React, { useState } from 'react';
 import './Dashboard.css';
 import VehiclesPage from './VehiclesPage';
-import { useVehicles } from './useVehicles';
 import TollHistoryPage from './TollHistoryPage';
+import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
-
-
-const alerts = [
-    {
-        id: 1,
-        type: 'warning',
-        title: 'Payment due soon',
-        message: '$6.25 toll on Indiana Toll Road is due Sep 20.',
-    },
-    {
-        id: 2,
-        type: 'new',
-        title: 'New toll detected',
-        message: 'A $4.75 toll was posted from I-294 / Touhy Ave.',
-    },
-];
 
 const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
 
@@ -190,35 +174,37 @@ export default function Dashboard({
         reload: reloadTolls,
     } = useTolls(apiBaseUrl);
 
-    const activeVehicle =
-        vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? null;
+    // Any number of vehicles can be active at once — "active" is a real,
+    // persisted field on each vehicle (vehicle.is_active), not a single
+    // frontend-only selection.
+    const activeVehicles = vehicles.filter((v) => v.is_active);
 
     const now = new Date();
 
-const tollsThisMonth = tolls.filter((toll) => {
-  const tollDate = new Date(toll.timestamp);
+    const tollsThisMonth = tolls.filter((toll) => {
+        const tollDate = new Date(toll.timestamp);
 
-  return (
-    tollDate.getMonth() === now.getMonth() &&
-    tollDate.getFullYear() === now.getFullYear()
-  );
-});
+        return (
+            tollDate.getMonth() === now.getMonth() &&
+            tollDate.getFullYear() === now.getFullYear()
+        );
+    });
 
-const totalThisMonth = tollsThisMonth.reduce(
-  (total, toll) => total + Number(toll.amount),
-  0
-);
+    const totalThisMonth = tollsThisMonth.reduce(
+        (total, toll) => total + Number(toll.amount),
+        0
+    );
 
-const unpaidTolls = tolls.filter(
-  (toll) => toll.status === 'unpaid' || toll.status === 'pending'
-);
+    const unpaidTolls = tolls.filter(
+        (toll) => toll.status === 'unpaid' || toll.status === 'pending'
+    );
 
-const amountDue = unpaidTolls.reduce(
-  (total, toll) => total + Number(toll.amount),
-  0
-);
+    const amountDue = unpaidTolls.reduce(
+        (total, toll) => total + Number(toll.amount),
+        0
+    );
 
-const recentTolls = tolls.slice(0, 4);
+    const recentTolls = tolls.slice(0, 4);
 
     const firstName = user?.first_name || 'Driver';
 
@@ -274,7 +260,15 @@ const recentTolls = tolls.slice(0, 4);
                                 <span className="vehicle-label">ACTIVE VEHICLES</span>
                                 {activeVehicles.length > 0 ? (
                                     activeVehicles.map((v) => (
-                                        <span key={v.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.6rem' }}>
+                                        <span
+                                            key={v.id}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '0.4rem',
+                                                marginRight: '0.6rem',
+                                            }}
+                                        >
                                             <strong>{v.license_plate}</strong>
                                             <span className="vehicle-state">{v.state}</span>
                                         </span>

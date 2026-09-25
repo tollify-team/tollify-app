@@ -597,7 +597,8 @@
   color: #9c2f1f;
 }
 
-.status-due-soon {
+.status-due-soon,
+.status-pending {
   background: #fff3d4;
   color: #826111;
 }
