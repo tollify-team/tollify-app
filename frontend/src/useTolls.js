@@ -62,5 +62,11 @@ export function useTolls(apiBaseUrl = '') {
     load();
   }, [load]);
 
-  return { tolls, alerts, loading, loadError, reload: load };
+  return {
+    tolls,
+    alerts,
+    loading,
+    loadError,
+    reload: load,
+  };
 }

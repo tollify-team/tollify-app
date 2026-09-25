@@ -34,11 +34,7 @@ class VehicleViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
-
 class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
-    # GET /api/tolls/       list tolls for your own vehicles
-    # GET /api/tolls/<id>/  a single toll
-
     serializer_class = TollTransactionSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated]
