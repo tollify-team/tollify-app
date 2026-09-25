@@ -54,8 +54,7 @@ export default function VehiclesPage({
   onAdd,
   onUpdate,
   onDelete,
-  activeVehicleId,
-  onSelectActive,
+  onToggleActive,
 }) {
   const [editing, setEditing] = useState(null); // null | 'new' | vehicle id
   const [form, setForm] = useState(EMPTY_FORM);
@@ -65,6 +64,7 @@ export default function VehiclesPage({
 
   const [confirmingId, setConfirmingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
   const [rowError, setRowError] = useState('');
 
   function resetFormState() {
@@ -159,7 +159,17 @@ export default function VehiclesPage({
     }
   }
 
-  const currentActiveId = activeVehicleId ?? vehicles[0]?.id ?? null;
+  async function handleToggleActive(vehicle) {
+    setTogglingId(vehicle.id);
+    setRowError('');
+    try {
+      await onToggleActive(vehicle.id, !vehicle.is_active);
+    } catch (err) {
+      setRowError(err.message);
+    } finally {
+      setTogglingId(null);
+    }
+  }
 
   return (
     <section className="vehicles-page">
@@ -317,9 +327,10 @@ export default function VehiclesPage({
       ) : (
         <ul className="vehicle-list">
           {vehicles.map((vehicle) => {
-            const isActive = vehicle.id === currentActiveId;
+            const isActive = Boolean(vehicle.is_active);
             const isConfirming = confirmingId === vehicle.id;
             const isDeleting = deletingId === vehicle.id;
+            const isToggling = togglingId === vehicle.id;
             const name = [vehicle.make, vehicle.model].filter(Boolean).join(' ');
             const added = formatAdded(vehicle.created_at);
 
@@ -341,7 +352,7 @@ export default function VehiclesPage({
                   )}
                   {(isActive || vehicle.is_rental) && (
                     <div className="vehicle-row__badges">
-                      {isActive && <span className="vehicle-row__badge">Active vehicle</span>}
+                      {isActive && <span className="vehicle-row__badge">Active</span>}
                       {vehicle.is_rental && (
                         <span className="vehicle-row__badge vehicle-row__badge--rental">Rental</span>
                       )}
@@ -371,15 +382,18 @@ export default function VehiclesPage({
                   </div>
                 ) : (
                   <div className="vehicle-row__actions">
-                    {!isActive && (
-                      <button
-                        type="button"
-                        className="vp-button vp-button--ghost"
-                        onClick={() => onSelectActive(vehicle.id)}
-                      >
-                        Make active
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="vp-button vp-button--ghost"
+                      onClick={() => handleToggleActive(vehicle)}
+                      disabled={isToggling}
+                    >
+                      {isToggling
+                        ? 'Updating\u2026'
+                        : isActive
+                        ? 'Deactivate'
+                        : 'Make active'}
+                    </button>
                     <button
                       type="button"
                       className="vp-button vp-button--ghost"

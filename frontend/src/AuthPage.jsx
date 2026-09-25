@@ -40,6 +40,15 @@ const PLATE_STATES = [
   'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
 ];
 
+const VEHICLE_CLASSES = [
+  { value: 'passenger', label: 'Passenger car or SUV' },
+  { value: 'pickup', label: 'Pickup truck' },
+  { value: 'van', label: 'Van' },
+  { value: 'motorcycle', label: 'Motorcycle' },
+  { value: 'rv', label: 'RV or motorhome' },
+  { value: 'truck', label: 'Commercial truck' },
+];
+
 const EMPTY_LOGIN = { email: '', password: '' };
 const EMPTY_SIGNUP = {
   firstName: '',
@@ -48,6 +57,7 @@ const EMPTY_SIGNUP = {
   phone: '',
   licensePlate: '',
   plateState: '',
+  vehicleClass: 'passenger',
   password: '',
   confirmPassword: '',
   agreeToTerms: false,
@@ -120,6 +130,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
             phone: signup.phone.trim() || null,
             license_plate: signup.licensePlate.trim() || null,
             plate_state: signup.licensePlate.trim() ? signup.plateState : null,
+            vehicle_class: signup.licensePlate.trim() ? signup.vehicleClass : null,
             password: signup.confirmPassword,
           };
 
@@ -140,26 +151,12 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        // DRF returns { field: ["msg", ...] }; the login view returns { error: "..." }
-        const { error, detail, errors, ...rest } = data;
-        const raw = errors || rest;
+        if (data.errors) setFieldErrors(data.errors);
 
-        const FIELD_MAP = {
-          first_name: 'firstName',
-          last_name: 'lastName',
-          license_plate: 'licensePlate',
-          plate_state: 'plateState',
-        };
-
-        const mapped = {};
-        for (const [key, val] of Object.entries(raw)) {
-          mapped[FIELD_MAP[key] || key] = Array.isArray(val) ? val.join(' ') : String(val);
-        }
-
-        setFieldErrors(mapped);
         setServerError(
-          error || detail ||
-          (Object.keys(mapped).length ? 'Please fix the highlighted fields.' : 'Something went wrong. Please try again.')
+          data.error ||
+          data.detail ||
+          'Something went wrong. Please try again.'
         );
         return;
       }
@@ -408,6 +405,24 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                     )}
                   </div>
                 </div>
+
+                {signup.licensePlate.trim() && (
+                  <div className="field">
+                    <label htmlFor="signup-vehicle-class">Vehicle type</label>
+                    <select
+                      id="signup-vehicle-class"
+                      value={signup.vehicleClass}
+                      onChange={(e) => setSignup({ ...signup, vehicleClass: e.target.value })}
+                    >
+                      {VEHICLE_CLASSES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <span className="field-hint field-hint--plate">
                   You can add more vehicles after signing up.
                 </span>

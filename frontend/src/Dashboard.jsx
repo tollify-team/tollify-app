@@ -114,7 +114,19 @@ function TollTable({ rows }) {
   );
 }
 
-function AlertList({ items }) {
+function AlertList({ items, loading, loadError }) {
+    if (loading) {
+        return <p className="page-empty">Loading alerts&hellip;</p>;
+    }
+
+    if (loadError) {
+        return <p className="page-empty">{loadError}</p>;
+    }
+
+    if (items.length === 0) {
+        return <p className="page-empty">No alerts right now.</p>;
+    }
+
     return (
         <div className="alert-list">
             {items.map((alert) => (
@@ -158,7 +170,6 @@ export default function Dashboard({
   apiBaseUrl = '',
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
-    const [activeVehicleId, setActiveVehicleId] = useState(null);
 
     const {
         vehicles,
@@ -168,10 +179,12 @@ export default function Dashboard({
         addVehicle,
         updateVehicle,
         deleteVehicle,
+        toggleActive,
     } = useVehicles(apiBaseUrl);
 
     const {
         tolls,
+        alerts,
         loading: tollsLoading,
         loadError: tollsError,
         reload: reloadTolls,
@@ -221,8 +234,7 @@ const recentTolls = tolls.slice(0, 4);
                         onAdd={addVehicle}
                         onUpdate={updateVehicle}
                         onDelete={deleteVehicle}
-                        activeVehicleId={activeVehicle?.id ?? null}
-                        onSelectActive={setActiveVehicleId}
+                        onToggleActive={toggleActive}
                     />
                 );
 
@@ -238,7 +250,17 @@ const recentTolls = tolls.slice(0, 4);
                 );
 
             case 'Alerts':
-                return <ComingSoonPage name="Alerts" />;
+                return (
+                    <aside className="alerts-panel alerts-panel--page">
+                        <div className="section-heading">
+                            <div>
+                                <p className="section-kicker">NOTIFICATIONS</p>
+                                <h2>All alerts</h2>
+                            </div>
+                        </div>
+                        <AlertList items={alerts} loading={tollsLoading} loadError={tollsError} />
+                    </aside>
+                );
 
             case 'Settings':
                 return <ComingSoonPage name="Settings" />;
@@ -249,19 +271,21 @@ const recentTolls = tolls.slice(0, 4);
                         <section className="vehicle-bar">
 
                             <div>
-                                <span className="vehicle-label">ACTIVE VEHICLE</span>
-                                {activeVehicle ? (
-                                    <>
-                                        <strong>{activeVehicle.license_plate}</strong>
-                                        <span className="vehicle-state">{activeVehicle.state}</span>
-                                    </>
+                                <span className="vehicle-label">ACTIVE VEHICLES</span>
+                                {activeVehicles.length > 0 ? (
+                                    activeVehicles.map((v) => (
+                                        <span key={v.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.6rem' }}>
+                                            <strong>{v.license_plate}</strong>
+                                            <span className="vehicle-state">{v.state}</span>
+                                        </span>
+                                    ))
                                 ) : (
-                                    <strong>No vehicle yet</strong>
+                                    <strong>No active vehicles</strong>
                                 )}
                             </div>
 
                             <button onClick={() => setActivePage('My Vehicles')}>
-                                {vehicles.length ? 'Change vehicle' : 'Add vehicle'}
+                                {vehicles.length ? 'Manage vehicles' : 'Add vehicle'}
                             </button>
 
                         </section>
@@ -299,7 +323,8 @@ const recentTolls = tolls.slice(0, 4);
 
                                 <strong>{vehicles.length}</strong>
                                 <p>
-                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'} currently tracked
+                                    {activeVehicles.length} active of {vehicles.length}{' '}
+                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'}
                                 </p>
                             </article>
 
@@ -336,10 +361,11 @@ const recentTolls = tolls.slice(0, 4);
                                     </div>
                                 </div>
 
-                                <AlertList items={alerts} />
+                                <AlertList items={alerts} loading={tollsLoading} loadError={tollsError} />
 
                                 <button
                                     className="alert-button"
+                                    onClick={() => setActivePage('Alerts')}
                                 >
                                     View all alerts
                                 </button>
@@ -439,6 +465,7 @@ const recentTolls = tolls.slice(0, 4);
                         <button
                             className="notification-button"
                             aria-label="Notifications"
+                            onClick={() => setActivePage('Alerts')}
                         >
                             <span className="notification-dot" />
                             ♢
