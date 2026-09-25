@@ -853,3 +853,68 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+
+/* ---------------- TOLL HISTORY PAGE ---------------- */
+
+.toll-history-page {
+  max-width: 1100px;
+}
+
+.toll-history-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+
+  padding: 1.1rem 1.2rem;
+
+  border-bottom: 1px solid var(--fog-200);
+}
+
+.filter-label,
+.vehicle-filter label {
+  display: block;
+
+  margin-bottom: 0.5rem;
+
+  color: var(--ink-600);
+
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.vehicle-filter select {
+  min-width: 180px;
+
+  padding: 0.5rem 0.7rem;
+
+  border: 1px solid var(--fog-200);
+  border-radius: 7px;
+
+  background: white;
+  color: var(--ink-900);
+
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+}
+
+.vehicle-filter select:focus-visible {
+  outline: 2px solid var(--sign-green);
+  outline-offset: 2px;
+}
+
+.toll-history-error {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  padding: 1.2rem;
+}
+
+.toll-history-error p {
+  margin: 0;
+  color: var(--alert-red);
+}
