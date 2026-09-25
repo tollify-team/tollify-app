@@ -12,26 +12,57 @@ from django.contrib.auth import get_user_model
 
 from rest_framework import permissions, viewsets
 from rest_framework.authentication import SessionAuthentication
- 
-from .models import Vehicle
-from .serializers import VehicleSerializer
- 
- 
+
+from .models import Notification, TollTransaction, Vehicle
+from .serializers import NotificationSerializer, TollTransactionSerializer, VehicleSerializer
+
+
 class VehicleViewSet(viewsets.ModelViewSet):
     #GET    /api/vehicles/       list your vehicles
     #POST   /api/vehicles/       add one
-    #PUT    /api/vehicles/<id>/  edit one
-    #DELETE /api/vehicles/<id>/  delete one  
- 
+    #PUT    /api/vehicles/<id>/  edit one (all fields)
+    #PATCH  /api/vehicles/<id>/  edit one (partial, e.g. just is_active)
+    #DELETE /api/vehicles/<id>/  delete one
+
     serializer_class = VehicleSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated]
- 
+
     def get_queryset(self):
         return Vehicle.objects.filter(user=self.request.user).order_by('id')
- 
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
+    # GET /api/tolls/       list tolls for your own vehicles
+    # GET /api/tolls/<id>/  a single toll
+
+    serializer_class = TollTransactionSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            TollTransaction.objects
+            .filter(vehicle__user=self.request.user)
+            .select_related('vehicle', 'toll_agency')
+            .order_by('-timestamp')
+        )
+
+
+class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
+    # GET /api/notifications/       list your alerts
+    # GET /api/notifications/<id>/  a single alert
+
+    serializer_class = NotificationSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Notification.objects.filter(user=self.request.user).order_by('-created_at')
+
 
 def health_check(request):
     return JsonResponse({'status': 'OK'})
@@ -60,6 +91,8 @@ def user_data(user):
         "id": user.pk,
         "username": user.get_username(),
         "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
     }
 
 
@@ -89,7 +122,7 @@ def login_view(request):
             {"error": "Expected a JSON object."}, status=400
         )
 
-    
+
     username = data.get("username")
     email = data.get("email")
     password = data.get("password")
