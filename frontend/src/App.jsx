@@ -139,6 +139,7 @@ function App() {
 
   return (
   <Dashboard
+  apiBaseUrl={API_BASE_URL}
     user={user}
     onLogout={handleLogout}
     loggingOut={loggingOut}
