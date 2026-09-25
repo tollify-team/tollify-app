@@ -110,5 +110,27 @@ export function useVehicles(apiBaseUrl = '') {
     setVehicles((list) => list.filter((v) => v.id !== id));
   };
 
-  return { vehicles, loading, loadError, reload: load, addVehicle, updateVehicle, deleteVehicle };
+  // Toggle active status without needing to resend every other field.
+  // Uses PATCH (partial update) instead of PUT, so the serializer's
+  // otherwise-required fields (plate, state, vehicle_class) don't need
+  // to be resent just to flip one boolean.
+  const toggleActive = async (id, isActive) => {
+    const updated = await request(apiBaseUrl, `${id}/`, {
+      method: 'PATCH',
+      body: { is_active: isActive },
+    });
+    setVehicles((list) => list.map((v) => (v.id === id ? updated : v)));
+    return updated;
+  };
+
+  return {
+    vehicles,
+    loading,
+    loadError,
+    reload: load,
+    addVehicle,
+    updateVehicle,
+    deleteVehicle,
+    toggleActive,
+  };
 }
