@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import Profile, Vehicle
+from .models import Profile, Vehicle, TollTransaction
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -103,3 +103,33 @@ class VehicleSerializer(serializers.ModelSerializer):
                 {'license_plate': 'You already added this plate.'}
             )
         return attrs
+
+
+class TollTransactionSerializer(serializers.ModelSerializer):
+    vehicle_plate = serializers.CharField(
+        source='vehicle.license_plate',
+        read_only=True
+    )
+    vehicle_state = serializers.CharField(
+        source='vehicle.state',
+        read_only=True
+    )
+    agency_name = serializers.CharField(
+        source='toll_agency.name',
+        read_only=True
+    )
+
+    class Meta:
+        model = TollTransaction
+        fields = [
+            'id',
+            'vehicle',
+            'vehicle_plate',
+            'vehicle_state',
+            'toll_agency',
+            'agency_name',
+            'location',
+            'amount',
+            'timestamp',
+            'status',
+        ]

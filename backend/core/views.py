@@ -13,8 +13,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import permissions, viewsets
 from rest_framework.authentication import SessionAuthentication
  
-from .models import Vehicle
-from .serializers import VehicleSerializer
+from .models import Vehicle, TollTransaction
+from .serializers import VehicleSerializer, TollTransactionSerializer
  
  
 class VehicleViewSet(viewsets.ModelViewSet):
@@ -32,6 +32,19 @@ class VehicleViewSet(viewsets.ModelViewSet):
  
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = TollTransactionSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            TollTransaction.objects
+            .filter(vehicle__user=self.request.user)
+            .select_related('vehicle', 'toll_agency')
+            .order_by('-timestamp')
+        )
 
 def health_check(request):
     return JsonResponse({'status': 'OK'})
