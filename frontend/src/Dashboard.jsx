@@ -2,49 +2,9 @@ import React, { useState } from 'react';
 import './Dashboard.css';
 import VehiclesPage from './VehiclesPage';
 import { useVehicles } from './useVehicles';
+import TollHistoryPage from './TollHistoryPage';
+import { useTolls } from './useTolls';
 
-const tolls = [
-    {
-        id: 1,
-        date: 'Sep 16, 2026',
-        time: '4:32 PM',
-        location: 'I-294 / Touhy Ave',
-        agency: 'Illinois Tollway',
-        vehicle: 'ABC-1234',
-        amount: 4.75,
-        status: 'Unpaid',
-    },
-    {
-        id: 2,
-        date: 'Sep 12, 2026',
-        time: '11:18 AM',
-        location: 'I-90 / Jane Addams',
-        agency: 'Illinois Tollway',
-        vehicle: 'ABC-1234',
-        amount: 3.80,
-        status: 'Paid',
-    },
-    {
-        id: 3,
-        date: 'Sep 8, 2026',
-        time: '7:46 PM',
-        location: 'Indiana Toll Road',
-        agency: 'ITRCC',
-        vehicle: 'ABC-1234',
-        amount: 6.25,
-        status: 'Due Soon',
-    },
-    {
-        id: 4,
-        date: 'Sep 2, 2026',
-        time: '2:05 PM',
-        location: 'Chicago Skyway',
-        agency: 'Skyway',
-        vehicle: 'ABC-1234',
-        amount: 7.20,
-        status: 'Paid',
-    },
-];
 
 const alerts = [
     {
@@ -93,47 +53,65 @@ function StatusBadge({ status }) {
 }
 
 function TollTable({ rows }) {
-    return (
-        <div className="toll-table-wrapper">
-            <table className="toll-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Location</th>
-                        <th>Vehicle</th>
-                        <th>Amount</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
+  return (
+    <div className="toll-table-wrapper">
+      <table className="toll-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Location</th>
+            <th>Vehicle</th>
+            <th>Amount</th>
+            <th>Status</th>
+          </tr>
+        </thead>
 
-                <tbody>
-                    {rows.map((toll) => (
-                        <tr key={toll.id}>
-                            <td>
-                                <strong>{toll.date}</strong>
-                                <span>{toll.time}</span>
-                            </td>
+        <tbody>
+          {rows.map((toll) => {
+            const date = new Date(toll.timestamp);
 
-                            <td>
-                                <strong>{toll.location}</strong>
-                                <span>{toll.agency}</span>
-                            </td>
+            const formattedDate = date.toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            });
 
-                            <td>{toll.vehicle}</td>
+            const formattedTime = date.toLocaleTimeString(undefined, {
+              hour: 'numeric',
+              minute: '2-digit',
+            });
 
-                            <td className="toll-amount">
-                                ${toll.amount.toFixed(2)}
-                            </td>
+            const status =
+              toll.status.charAt(0).toUpperCase() + toll.status.slice(1);
 
-                            <td>
-                                <StatusBadge status={toll.status} />
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
+            return (
+              <tr key={toll.id}>
+                <td>
+                  <strong>{formattedDate}</strong>
+                  <span>{formattedTime}</span>
+                </td>
+
+                <td>
+                  <strong>{toll.location}</strong>
+                  <span>{toll.agency_name}</span>
+                </td>
+
+                <td>{toll.vehicle_plate}</td>
+
+                <td className="toll-amount">
+                  ${Number(toll.amount).toFixed(2)}
+                </td>
+
+                <td>
+                  <StatusBadge status={status} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function AlertList({ items }) {
@@ -192,22 +170,42 @@ export default function Dashboard({
         deleteVehicle,
     } = useVehicles(apiBaseUrl);
 
+    const {
+        tolls,
+        loading: tollsLoading,
+        loadError: tollsError,
+        reload: reloadTolls,
+    } = useTolls(apiBaseUrl);
+
     const activeVehicle =
         vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? null;
 
-    const totalThisMonth = tolls.reduce(
-        (total, toll) => total + toll.amount,
-        0
-    );
+    const now = new Date();
 
-    const unpaidTolls = tolls.filter(
-        (toll) => toll.status === 'Unpaid' || toll.status === 'Due Soon'
-    );
+const tollsThisMonth = tolls.filter((toll) => {
+  const tollDate = new Date(toll.timestamp);
 
-    const amountDue = unpaidTolls.reduce(
-        (total, toll) => total + toll.amount,
-        0
-    );
+  return (
+    tollDate.getMonth() === now.getMonth() &&
+    tollDate.getFullYear() === now.getFullYear()
+  );
+});
+
+const totalThisMonth = tollsThisMonth.reduce(
+  (total, toll) => total + Number(toll.amount),
+  0
+);
+
+const unpaidTolls = tolls.filter(
+  (toll) => toll.status === 'unpaid' || toll.status === 'pending'
+);
+
+const amountDue = unpaidTolls.reduce(
+  (total, toll) => total + Number(toll.amount),
+  0
+);
+
+const recentTolls = tolls.slice(0, 4);
 
     const firstName = user?.first_name || 'Driver';
 
@@ -229,7 +227,15 @@ export default function Dashboard({
                 );
 
             case 'Toll History':
-                return <ComingSoonPage name="Toll history" />;
+                return (
+                    <TollHistoryPage
+                        tolls={tolls}
+                        vehicles={vehicles}
+                        loading={tollsLoading}
+                        loadError={tollsError}
+                        onReload={reloadTolls}
+                    />
+                );
 
             case 'Alerts':
                 return <ComingSoonPage name="Alerts" />;
@@ -269,7 +275,10 @@ export default function Dashboard({
                                 </div>
 
                                 <strong>${totalThisMonth.toFixed(2)}</strong>
-                                <p>{tolls.length} toll transactions</p>
+                                <p>
+                                    {tollsThisMonth.length}{' '}
+                                    {tollsThisMonth.length === 1 ? 'toll transaction' : 'toll transactions'}
+                                </p>
                             </article>
 
                             <article className="stat-card">
@@ -308,12 +317,13 @@ export default function Dashboard({
 
                                     <button
                                         className="text-button"
+                                        onClick={() => setActivePage('Toll History')}
                                     >
                                         View all
                                     </button>
                                 </div>
 
-                                <TollTable rows={tolls} />
+                                <TollTable rows={recentTolls} />
 
                             </div>
 
