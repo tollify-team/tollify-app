@@ -1,29 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 
 async function fetchJson(apiBaseUrl, path) {
-  const res = await fetch(`${apiBaseUrl}/api${path}`, {
+  const response = await fetch(`${apiBaseUrl}/api${path}`, {
     credentials: 'include',
     cache: 'no-store',
   });
-  if (!res.ok) throw new Error('Could not load toll data.');
-  return res.json();
-}
 
-function formatTollRow(txn) {
-  const date = new Date(txn.timestamp);
-  const statusLabel =
-    txn.status === 'paid' ? 'Paid' : txn.status === 'unpaid' ? 'Unpaid' : 'Due Soon';
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('Your session expired. Please log in again.');
+  }
 
-  return {
-    id: txn.id,
-    date: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
-    time: date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
-    location: txn.location,
-    agency: txn.agency_name,
-    vehicle: txn.vehicle_plate,
-    amount: parseFloat(txn.amount),
-    status: statusLabel,
-  };
+  if (!response.ok) {
+    throw new Error('Could not load data.');
+  }
+
+  return response.json();
 }
 
 function formatNotification(n) {
@@ -36,6 +27,11 @@ function formatNotification(n) {
 }
 
 export function useTolls(apiBaseUrl = '') {
+  // tolls stay in their raw backend shape (timestamp, agency_name,
+  // vehicle_plate, lowercase status like 'paid'/'unpaid'/'pending') so
+  // both Dashboard's own TollTable and TollHistoryPage can each format
+  // or filter them however they need, rather than one hook baking in
+  // a single display format.
   const [tolls, setTolls] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,16 +40,16 @@ export function useTolls(apiBaseUrl = '') {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
+
     try {
       const [tollData, notifData] = await Promise.all([
         fetchJson(apiBaseUrl, '/tolls/'),
         fetchJson(apiBaseUrl, '/notifications/'),
       ]);
 
-      const tollList = Array.isArray(tollData) ? tollData : tollData.results ?? [];
-      const notifList = Array.isArray(notifData) ? notifData : notifData.results ?? [];
+      setTolls(Array.isArray(tollData) ? tollData : tollData.results ?? []);
 
-      setTolls(tollList.map(formatTollRow));
+      const notifList = Array.isArray(notifData) ? notifData : notifData.results ?? [];
       setAlerts(notifList.map(formatNotification));
     } catch (err) {
       setLoadError(err.message);

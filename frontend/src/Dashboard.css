@@ -597,7 +597,8 @@
   color: #9c2f1f;
 }
 
-.status-due-soon {
+.status-due-soon,
+.status-pending {
   background: #fff3d4;
   color: #826111;
 }
@@ -852,4 +853,69 @@
   margin: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+
+/* ---------------- TOLL HISTORY: status pill + filter controls ---------------- */
+
+.toll-history-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1.1rem 1.2rem;
+  border-bottom: 1px solid var(--fog-200);
+  background: #fbfaf7;
+}
+
+.filter-label {
+  display: block;
+  margin: 0 0 0.5rem;
+  color: var(--ink-600);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.vehicle-filter {
+  display: flex;
+  flex-direction: column;
+}
+
+.vehicle-filter label {
+  margin: 0 0 0.5rem;
+  color: var(--ink-600);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.vehicle-filter select {
+  border: 1px solid var(--fog-200);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-900);
+  padding: 0.45rem 0.7rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  min-width: 180px;
+}
+
+.vehicle-filter select:focus-visible {
+  outline: 2px solid var(--lane-yellow);
+  outline-offset: 2px;
+}
+
+.toll-history-error {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.4rem 1.2rem;
+  color: var(--ink-600);
+  font-size: 0.85rem;
+}
+
+.toll-history-error p {
+  margin: 0;
 }
