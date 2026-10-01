@@ -12,6 +12,7 @@ router.register('notifications', NotificationViewSet, basename='notification')
 urlpatterns = [
     path("health/", views.health_check, name="health_check"),
     path("auth/register/", RegisterView.as_view(), name="auth_register"),
+    path("auth/verify/", views.verify_email, name="verify_email"),
     path("auth/csrf/", views.csrf_token, name="csrf_token"),
     path("auth/login/", views.login_view, name="login"),
     path("auth/me/", views.me_view, name="me"),

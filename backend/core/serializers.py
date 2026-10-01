@@ -26,7 +26,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         ]
 
     def validate_email(self, value):
-        if User.objects.filter(email=value).exists():
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Invalid email")
         return value
 
@@ -36,12 +37,15 @@ class RegisterSerializer(serializers.ModelSerializer):
         plate_state = validated_data.pop('plate_state', '') or ''
         vehicle_class = validated_data.pop('vehicle_class', None) or Vehicle.VehicleClass.PASSENGER
 
+        # The account stays inactive until the user clicks the emailed
+        # verification link (see verify_email in views.py).
         user = User.objects.create_user(
             username=validated_data['email'],
             email=validated_data['email'],
             password=validated_data['password'],
             first_name=validated_data.get('first_name', ''),
             last_name=validated_data.get('last_name', ''),
+            is_active=False,
         )
 
         Profile.objects.create(user=user, phone=phone)
