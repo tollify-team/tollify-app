@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './AuthPage.css';
 
 /**
@@ -12,6 +12,9 @@ import './AuthPage.css';
  * JSON like { user: {...} } on success or { detail: "..." } /
  * { errors: { field: "..." } } on failure.
  *
+ * Registration creates an inactive account and emails a verification link.
+ * The link opens /api/auth/verify/ on the backend, which redirects back here
+ * with ?verified=1 (success) or ?verified=0 (invalid/expired link).
  */
 
 async function getCsrfToken(apiBaseUrl) {
@@ -63,17 +66,40 @@ const EMPTY_SIGNUP = {
   agreeToTerms: false,
 };
 
+// Reads ?verified=1 / ?verified=0 left by the backend's verification redirect.
+function readVerifiedFlag() {
+  const v = new URLSearchParams(window.location.search).get('verified');
+  if (v === '1') return { ok: true, message: 'Email verified! You can log in now.' };
+  if (v === '0') {
+    return { ok: false, message: 'That verification link is invalid or has expired.' };
+  }
+  return null;
+}
+
 export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
+  const verifiedFlag = readVerifiedFlag();
+
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [login, setLogin] = useState(EMPTY_LOGIN);
   const [signup, setSignup] = useState(EMPTY_SIGNUP);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [serverError, setServerError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [serverError, setServerError] = useState(
+    verifiedFlag && !verifiedFlag.ok ? verifiedFlag.message : ''
+  );
+  const [successMessage, setSuccessMessage] = useState(
+    verifiedFlag && verifiedFlag.ok ? verifiedFlag.message : ''
+  );
   const [submitting, setSubmitting] = useState(false);
 
+  // Clean ?verified=... out of the address bar so a refresh doesn't repeat it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('verified')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   function switchMode(nextMode) {
-    if(submitting) return ;
+    if (submitting) return;
     setMode(nextMode);
     setFieldErrors({});
     setServerError('');
@@ -109,7 +135,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
   async function submit(e) {
     e.preventDefault();
     if (submitting) return;
-  
+
     setServerError('');
     setSuccessMessage('');
 
@@ -135,7 +161,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
           };
 
     setSubmitting(true);
-        try {
+    try {
       const csrfToken = await getCsrfToken(apiBaseUrl);
 
       const res = await fetch(endpoint, {
@@ -161,8 +187,19 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
         return;
       }
 
-      // Registration may create an account without logging it in.
-      // Verify the session before showing the authenticated screen.
+      // Registration creates an inactive account that must be verified by
+      // email first, so it never logs the user in. Send them to the login tab.
+      if (mode === 'signup') {
+        setLogin({ email: signup.email.trim(), password: '' });
+        setSignup(EMPTY_SIGNUP);
+        setMode('login');
+        setSuccessMessage(
+          'Account created. Check your email (and spam folder) for a verification link, then log in.'
+        );
+        return;
+      }
+
+      // Login: verify the session before showing the authenticated screen.
       const sessionResponse = await fetch(
         `${apiBaseUrl}/api/auth/me/`,
         {
@@ -170,14 +207,6 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
           cache: 'no-store',
         }
       );
-
-      if (mode === 'signup' && sessionResponse.status === 401) {
-        setLogin({ email: signup.email.trim(), password: '' });
-        setSignup(EMPTY_SIGNUP);
-        setMode('login');
-        setSuccessMessage('Account created. Please log in.');
-        return;
-      }
 
       if (!sessionResponse.ok) {
         throw new Error('Could not verify your session.');
