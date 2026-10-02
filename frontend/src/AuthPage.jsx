@@ -56,11 +56,47 @@ const VEHICLE_CLASSES = [
   { value: 'truck', label: 'Commercial truck' },
 ];
 
+// The `value`s are what the backend receives as `account_type`; only the
+// labels and descriptions are user-facing.
 const ACCOUNT_TYPES = [
-  { value: 'individual', label: 'Individual' },
-  { value: 'create_fleet', label: 'Create a fleet' },
-  { value: 'join_fleet', label: 'Join a fleet' },
+  {
+    value: 'individual',
+    label: 'Individual',
+    description: 'Track tolls for your own vehicles.',
+  },
+  {
+    value: 'create_fleet',
+    label: 'Fleet manager',
+    description: 'Create a fleet, add vehicles, and invite your drivers.',
+  },
+  {
+    value: 'join_fleet',
+    label: 'Fleet driver',
+    description: 'Join your company\u2019s fleet using a join code.',
+  },
 ];
+
+// Backend (snake_case) error keys -> the camelCase keys used by this form.
+const SERVER_FIELD_MAP = {
+  first_name: 'firstName',
+  last_name: 'lastName',
+  license_plate: 'licensePlate',
+  plate_state: 'plateState',
+  vehicle_class: 'vehicleClass',
+  account_type: 'accountType',
+  fleet_name: 'fleetName',
+  join_code: 'joinCode',
+};
+
+function mapServerErrors(errors) {
+  const mapped = {};
+  Object.entries(errors || {}).forEach(([key, value]) => {
+    mapped[SERVER_FIELD_MAP[key] || key] = Array.isArray(value)
+      ? value.join(' ')
+      : String(value);
+  });
+  return mapped;
+}
 
 const EMPTY_LOGIN = { email: '', password: '' };
 const EMPTY_SIGNUP = {
@@ -78,6 +114,16 @@ const EMPTY_SIGNUP = {
   confirmPassword: '',
   agreeToTerms: false,
 };
+
+// Red asterisk marking a required field. Hidden from screen readers because
+// the inputs carry aria-required instead.
+function Req() {
+  return (
+    <span className="req" aria-hidden="true">
+      {' '}*
+    </span>
+  );
+}
 
 // Reads ?verified=1 / ?verified=0 left by the backend's verification redirect.
 function readVerifiedFlag() {
@@ -201,7 +247,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (data.errors) setFieldErrors(data.errors);
+        if (data.errors) setFieldErrors(mapServerErrors(data.errors));
 
         setServerError(
           data.error ||
@@ -211,7 +257,8 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
         return;
       }
 
-
+      // Registration creates an inactive account that must be verified by
+      // email first, so it never logs the user in. Send them to the login tab.
       if (mode === 'signup') {
         setLogin({ email: signup.email.trim(), password: '' });
         setSignup(EMPTY_SIGNUP);
@@ -252,6 +299,8 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
       setSubmitting(false);
     }
   }
+
+  const plateEntered = Boolean(signup.licensePlate.trim());
 
   return (
     <div className="auth-page">
@@ -369,13 +418,97 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
               </>
             ) : (
               <>
+                <p className="auth-required-note">
+                  <span className="req" aria-hidden="true">*</span> Required field
+                </p>
+
+                {/* Account type first: it decides which other fields appear. */}
+                <fieldset className="account-type">
+                  <legend>
+                    I&rsquo;m signing up as <Req />
+                  </legend>
+                  <div className="account-type__options">
+                    {ACCOUNT_TYPES.map(({ value, label, description }) => {
+                      const selected = signup.accountType === value;
+                      return (
+                        <label
+                          key={value}
+                          htmlFor={`account-type-${value}`}
+                          className={`account-type__option${selected ? ' is-selected' : ''}`}
+                        >
+                          <input
+                            id={`account-type-${value}`}
+                            type="radio"
+                            name="accountType"
+                            value={value}
+                            checked={selected}
+                            onChange={() => setSignup({ ...signup, accountType: value })}
+                          />
+                          <span className="account-type__radio" aria-hidden="true" />
+                          <span className="account-type__text">
+                            <span className="account-type__title">{label}</span>
+                            <span className="account-type__desc">{description}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {signup.accountType === 'create_fleet' && (
+                  <div className="field">
+                    <label htmlFor="signup-fleet-name">
+                      Fleet name <Req />
+                    </label>
+                    <input
+                      id="signup-fleet-name"
+                      type="text"
+                      aria-required="true"
+                      placeholder="e.g. TL Logistics"
+                      className={fieldErrors.fleetName ? 'has-error' : ''}
+                      value={signup.fleetName}
+                      onChange={(e) => setSignup({ ...signup, fleetName: e.target.value })}
+                    />
+                    {fieldErrors.fleetName && <span className="field-error">{fieldErrors.fleetName}</span>}
+                    <span className="field-hint">
+                      You&rsquo;ll get a join code afterward to invite your drivers.
+                    </span>
+                  </div>
+                )}
+
+                {signup.accountType === 'join_fleet' && (
+                  <div className="field">
+                    <label htmlFor="signup-join-code">
+                      Fleet join code <Req />
+                    </label>
+                    <input
+                      id="signup-join-code"
+                      type="text"
+                      aria-required="true"
+                      placeholder="e.g. 7F3A9C2B"
+                      className={fieldErrors.joinCode ? 'has-error' : ''}
+                      value={signup.joinCode}
+                      onChange={(e) =>
+                        setSignup({ ...signup, joinCode: e.target.value.toUpperCase() })
+                      }
+                    />
+                    {fieldErrors.joinCode && <span className="field-error">{fieldErrors.joinCode}</span>}
+                    <span className="field-hint">
+                      Get this code from your fleet manager.
+                    </span>
+                  </div>
+                )}
+
                 <div className="field-row">
                   <div className="field">
-                    <label htmlFor="signup-first">First name</label>
+                    <label htmlFor="signup-first">
+                      First name <Req />
+                    </label>
                     <input
                       id="signup-first"
                       type="text"
                       autoComplete="given-name"
+                      aria-required="true"
                       className={fieldErrors.firstName ? 'has-error' : ''}
                       value={signup.firstName}
                       onChange={(e) => setSignup({ ...signup, firstName: e.target.value })}
@@ -384,11 +517,14 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="signup-last">Last name</label>
+                    <label htmlFor="signup-last">
+                      Last name <Req />
+                    </label>
                     <input
                       id="signup-last"
                       type="text"
                       autoComplete="family-name"
+                      aria-required="true"
                       className={fieldErrors.lastName ? 'has-error' : ''}
                       value={signup.lastName}
                       onChange={(e) => setSignup({ ...signup, lastName: e.target.value })}
@@ -398,11 +534,14 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="signup-email">Email</label>
+                  <label htmlFor="signup-email">
+                    Email <Req />
+                  </label>
                   <input
                     id="signup-email"
                     type="email"
                     autoComplete="email"
+                    aria-required="true"
                     className={fieldErrors.email ? 'has-error' : ''}
                     value={signup.email}
                     onChange={(e) => setSignup({ ...signup, email: e.target.value })}
@@ -423,61 +562,6 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   {fieldErrors.phone && <span className="field-error">{fieldErrors.phone}</span>}
                 </div>
 
-                <div className="field">
-                  <label>Account type</label>
-                  <div className="account-type-row" role="group" aria-label="Choose account type">
-                    {ACCOUNT_TYPES.map(({ value, label }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={signup.accountType === value ? 'is-selected' : ''}
-                        aria-pressed={signup.accountType === value}
-                        onClick={() => setSignup({ ...signup, accountType: value })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {signup.accountType === 'create_fleet' && (
-                  <div className="field">
-                    <label htmlFor="signup-fleet-name">Fleet name</label>
-                    <input
-                      id="signup-fleet-name"
-                      type="text"
-                      placeholder="e.g. TL Logistics"
-                      className={fieldErrors.fleetName ? 'has-error' : ''}
-                      value={signup.fleetName}
-                      onChange={(e) => setSignup({ ...signup, fleetName: e.target.value })}
-                    />
-                    {fieldErrors.fleetName && <span className="field-error">{fieldErrors.fleetName}</span>}
-                    <span className="field-hint">
-                      You'll get a join code afterward to invite your drivers.
-                    </span>
-                  </div>
-                )}
-
-                {signup.accountType === 'join_fleet' && (
-                  <div className="field">
-                    <label htmlFor="signup-join-code">Fleet join code</label>
-                    <input
-                      id="signup-join-code"
-                      type="text"
-                      placeholder="e.g. 7F3A9C2B"
-                      className={fieldErrors.joinCode ? 'has-error' : ''}
-                      value={signup.joinCode}
-                      onChange={(e) =>
-                        setSignup({ ...signup, joinCode: e.target.value.toUpperCase() })
-                      }
-                    />
-                    {fieldErrors.joinCode && <span className="field-error">{fieldErrors.joinCode}</span>}
-                    <span className="field-hint">
-                      Get this code from your fleet manager.
-                    </span>
-                  </div>
-                )}
-
                 <div className="field-row field-row--plate">
                   <div className="field">
                     <label htmlFor="signup-plate">License plate (optional)</label>
@@ -485,17 +569,24 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                       id="signup-plate"
                       type="text"
                       placeholder="e.g. 7ABC123"
+                      className={fieldErrors.licensePlate ? 'has-error' : ''}
                       value={signup.licensePlate}
                       onChange={(e) =>
                         setSignup({ ...signup, licensePlate: e.target.value.toUpperCase() })
                       }
                     />
+                    {fieldErrors.licensePlate && (
+                      <span className="field-error">{fieldErrors.licensePlate}</span>
+                    )}
                   </div>
 
                   <div className="field field--state">
-                    <label htmlFor="signup-plate-state">State</label>
+                    <label htmlFor="signup-plate-state">
+                      State{plateEntered && <Req />}
+                    </label>
                     <select
                       id="signup-plate-state"
+                      aria-required={plateEntered ? 'true' : undefined}
                       className={fieldErrors.plateState ? 'has-error' : ''}
                       value={signup.plateState}
                       onChange={(e) => setSignup({ ...signup, plateState: e.target.value })}
@@ -513,7 +604,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   </div>
                 </div>
 
-                {signup.licensePlate.trim() && (
+                {plateEntered && (
                   <div className="field">
                     <label htmlFor="signup-vehicle-class">Vehicle type</label>
                     <select
@@ -536,11 +627,14 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
 
                 <div className="field-row">
                   <div className="field">
-                    <label htmlFor="signup-password">Password</label>
+                    <label htmlFor="signup-password">
+                      Password <Req />
+                    </label>
                     <input
                       id="signup-password"
                       type="password"
                       autoComplete="new-password"
+                      aria-required="true"
                       className={fieldErrors.password ? 'has-error' : ''}
                       value={signup.password}
                       onChange={(e) => setSignup({ ...signup, password: e.target.value })}
@@ -549,11 +643,14 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="signup-confirm">Confirm</label>
+                    <label htmlFor="signup-confirm">
+                      Confirm <Req />
+                    </label>
                     <input
                       id="signup-confirm"
                       type="password"
                       autoComplete="new-password"
+                      aria-required="true"
                       className={fieldErrors.confirmPassword ? 'has-error' : ''}
                       value={signup.confirmPassword}
                       onChange={(e) => setSignup({ ...signup, confirmPassword: e.target.value })}
@@ -568,11 +665,13 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   <input
                     id="signup-terms"
                     type="checkbox"
+                    aria-required="true"
                     checked={signup.agreeToTerms}
                     onChange={(e) => setSignup({ ...signup, agreeToTerms: e.target.checked })}
                   />
                   <label htmlFor="signup-terms" style={{ margin: 0 }}>
                     I agree to the terms of service and privacy policy.
+                    <Req />
                     {fieldErrors.agreeToTerms && (
                       <span className="field-error">{fieldErrors.agreeToTerms}</span>
                     )}
