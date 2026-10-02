@@ -1,16 +1,237 @@
- 
-.fleet-placeholder {
+.fleet-section {
+  background: #fff;
+  border: 1px solid var(--fog-200);
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+  box-shadow: 0 8px 24px rgba(20, 24, 28, 0.05);
+}
+
+.fleet-vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.fleet-vehicle-card {
+  padding: 1rem;
+  background: var(--fog-100);
+  border: 1px solid var(--fog-200);
+  border-radius: 12px;
+}
+
+.fleet-vehicle-top {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  min-height: 60vh;
+  justify-content: space-between;
+  gap: 1rem;
 }
- 
-.fleet-placeholder h1 {
+
+.fleet-vehicle-top > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.fleet-vehicle-top strong {
   font-family: var(--font-display);
-  font-size: 1.8rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
 }
- 
+
+.fleet-vehicle-top > div span,
+.fleet-vehicle-card > p {
+  color: var(--ink-600);
+}
+
+.fleet-vehicle-card > p {
+  margin: 0.4rem 0 1rem;
+}
+
+.fleet-active-badge {
+  align-self: flex-start;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(46, 154, 118, 0.12);
+  color: var(--sign-green);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.fleet-active-badge--inactive {
+  background: var(--fog-200);
+  color: var(--ink-600);
+}
+
+.fleet-vehicle-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--fog-200);
+}
+
+.fleet-vehicle-stats span,
+.fleet-vehicle-stats strong {
+  display: block;
+}
+
+.fleet-vehicle-stats span {
+  color: var(--ink-600);
+  font-size: 0.72rem;
+}
+
+.fleet-vehicle-stats strong {
+  margin-top: 0.2rem;
+  color: var(--ink-900);
+}
+
+.fleet-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--ink-600);
+}
+
+.fleet-empty p {
+  margin-top: 0;
+}
+
+.fleet-add-button {
+  margin-top: 0.5rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sign-green);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fleet-add-button:hover {
+  background: var(--sign-green-light);
+}
+
+/* Bottom dashboard area: recent tolls + alerts */
+.fleet-dashboard-content {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 0.8fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.fleet-activity-section {
+  min-width: 0;
+}
+
+.fleet-alerts-panel {
+  margin-top: 1.5rem;
+}
+
+.fleet-activity-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.fleet-activity-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.fleet-activity-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.fleet-filters {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.fleet-filters select {
+  padding: 0.65rem 2rem 0.65rem 0.75rem;
+  border: 1px solid var(--fog-200);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-900);
+  font: inherit;
+}
+
+.fleet-table-wrap {
+  overflow-x: auto;
+}
+
+.fleet-location {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink-600);
+  font-size: 0.8rem;
+}
+
+.fleet-table-empty {
+  padding: 2rem !important;
+  text-align: center;
+  color: var(--ink-600) !important;
+}
+
+.fleet-status {
+  display: inline-block;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.fleet-status--paid {
+  background: rgba(46, 154, 118, 0.12);
+  color: var(--sign-green);
+}
+
+.fleet-status--unpaid {
+  background: rgba(229, 83, 61, 0.12);
+  color: var(--alert-red);
+}
+
+.fleet-status--pending {
+  background: rgba(255, 201, 77, 0.22);
+  color: #7a5d0c;
+}
+
+@media (max-width: 1200px) {
+  .fleet-dashboard-content {
+    grid-template-columns: 1fr;
+  }
+
+  .fleet-alerts-panel {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .fleet-vehicle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .fleet-vehicle-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fleet-activity-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fleet-activity-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fleet-filters {
+    flex-direction: column;
+  }
+}
