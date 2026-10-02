@@ -312,6 +312,122 @@
   margin-top: 0.2rem;
 }
 
+/* ---- Required-field asterisk ---- */
+
+.req {
+  color: var(--alert-red);
+  font-weight: 600;
+}
+
+.auth-required-note {
+  margin: 0 0 1.1rem;
+  font-size: 0.78rem;
+  color: var(--ink-600);
+}
+
+/* ---- Account type selector (radio cards) ---- */
+
+.account-type {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  min-inline-size: 0;
+}
+
+.account-type legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-900);
+}
+
+.account-type__options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.account-type__option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--fog-200);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.account-type__option:hover {
+  border-color: var(--sign-green);
+}
+
+.account-type__option.is-selected {
+  border-color: var(--sign-green);
+  background: #e7f3ee;
+  box-shadow: 0 0 0 3px rgba(31, 111, 84, 0.15);
+}
+
+/* The real radio stays in the DOM for keyboards and screen readers. */
+.account-type__option input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.account-type__option:has(input:focus-visible) {
+  outline: 2px solid var(--lane-yellow-dim);
+  outline-offset: 2px;
+}
+
+.account-type__radio {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  border: 2px solid #c9ccc6;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  transition: border-color 0.15s ease;
+}
+
+.account-type__option.is-selected .account-type__radio {
+  border-color: var(--sign-green);
+}
+
+.account-type__option.is-selected .account-type__radio::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--sign-green);
+}
+
+.account-type__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.account-type__title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+
+.account-type__desc {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink-600);
+}
+
 .auth-row-between {
   display: flex;
   justify-content: space-between;
@@ -400,34 +516,5 @@
 
   .auth-hero__stats {
     display: none;
-  }
-
-  .account-type-row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .account-type-row button {
-    flex: 1 1 auto;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid #d7dbdd;
-    border-radius: 8px;
-    background: white;
-    color: #44494c;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .account-type-row button:hover {
-    border-color: #1f6f54;
-  }
-
-  .account-type-row button.is-selected {
-    border-color: #1f6f54;
-    background: #e7f3ee;
-    color: #175a41;
   }
 }
