@@ -4,8 +4,9 @@ import VehiclesPage from './VehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
 import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
+import AnalyticsPage from './AnalyticsPage';
 
-const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics'];
 
 const PAGE_HEADERS = {
     'My Vehicles': {
@@ -24,6 +25,10 @@ const PAGE_HEADERS = {
         title: 'Settings',
         subtitle: 'Review your account details.',
     },
+    Analytics: {
+        title: 'Analytics',
+        subtitle: 'A summary of toll activity across your vehicles.',
+      },
 };
 
 function StatusBadge({ status }) {
@@ -223,6 +228,16 @@ export default function Dashboard({
                         onToggleActive={toggleActive}
                     />
                 );
+            case 'Analytics':
+                    return (
+                      <AnalyticsPage
+                        tolls={tolls}
+                        vehicles={vehicles}
+                        loading={tollsLoading}
+                        loadError={tollsError}
+                        onReload={reloadTolls}
+                      />
+                    );    
 
             case 'Toll History':
                 return (
