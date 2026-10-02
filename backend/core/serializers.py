@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import Notification, Profile, TollTransaction, Vehicle
+from .models import FleetMembership, FleetOrganization, Notification, Profile, TollTransaction, Vehicle
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -18,11 +18,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         choices=Vehicle.VehicleClass.choices, required=False, allow_null=True
     )
 
+    account_type = serializers.ChoiceField(
+        choices=['individual', 'create_fleet', 'join_fleet'],
+        write_only=True,
+        default='individual',
+    )
+    fleet_name = serializers.CharField(write_only=True, required=False, allow_null=True, allow_blank=True)
+    join_code = serializers.CharField(write_only=True, required=False, allow_null=True, allow_blank=True)
+
     class Meta:
         model = User
         fields = [
             'email', 'password', 'first_name', 'last_name',
             'phone', 'license_plate', 'plate_state', 'vehicle_class',
+            'account_type', 'fleet_name', 'join_code',
         ]
 
     def validate_email(self, value):
@@ -31,14 +40,32 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Invalid email")
         return value
 
+    def validate(self, attrs):
+        account_type = attrs.get('account_type', 'individual')
+
+        if account_type == 'create_fleet' and not (attrs.get('fleet_name') or '').strip():
+            raise serializers.ValidationError({'fleet_name': 'Enter a name for your fleet.'})
+
+        if account_type == 'join_fleet':
+            code = (attrs.get('join_code') or '').strip().upper()
+            if not code:
+                raise serializers.ValidationError({'join_code': 'Enter the fleet join code.'})
+            if not FleetOrganization.objects.filter(join_code=code).exists():
+                raise serializers.ValidationError({'join_code': 'That join code wasn\u2019t found.'})
+            attrs['join_code'] = code
+
+        return attrs
+
     def create(self, validated_data):
         phone = validated_data.pop('phone', '') or ''
         license_plate = validated_data.pop('license_plate', '') or ''
         plate_state = validated_data.pop('plate_state', '') or ''
         vehicle_class = validated_data.pop('vehicle_class', None) or Vehicle.VehicleClass.PASSENGER
 
-        # The account stays inactive until the user clicks the emailed
-        # verification link (see verify_email in views.py).
+        account_type = validated_data.pop('account_type', 'individual')
+        fleet_name = validated_data.pop('fleet_name', '') or ''
+        join_code = validated_data.pop('join_code', '') or ''
+
         user = User.objects.create_user(
             username=validated_data['email'],
             email=validated_data['email'],
@@ -48,7 +75,19 @@ class RegisterSerializer(serializers.ModelSerializer):
             is_active=False,
         )
 
-        Profile.objects.create(user=user, phone=phone)
+        if account_type == 'create_fleet':
+            fleet = FleetOrganization.objects.create(name=fleet_name.strip(), owner=user)
+            FleetMembership.objects.create(fleet=fleet, user=user, role='manager')
+            profile_role = 'fleet_manager'
+        elif account_type == 'join_fleet':
+            # Already confirmed to exist in validate(), so .get() is safe here.
+            fleet = FleetOrganization.objects.get(join_code=join_code)
+            FleetMembership.objects.create(fleet=fleet, user=user, role='driver')
+            profile_role = 'individual'
+        else:
+            profile_role = 'individual'
+
+        Profile.objects.create(user=user, phone=phone, role=profile_role)
 
         if license_plate and plate_state:
             Vehicle.objects.create(

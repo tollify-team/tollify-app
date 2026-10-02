@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import './App.css';
 import AuthPage from './AuthPage';
 import Dashboard from './Dashboard';
+import FleetDashboard from './FleetDashboard';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
@@ -137,15 +138,17 @@ function App() {
     );
   }
 
+  const DashboardComponent = user.role === 'fleet_manager' ? FleetDashboard : Dashboard;
+
   return (
-  <Dashboard
-    user={user}
-    onLogout={handleLogout}
-    loggingOut={loggingOut}
-    logoutError={logoutError}
-    apiBaseUrl={API_BASE_URL}
-  />
-);
+    <DashboardComponent
+      user={user}
+      onLogout={handleLogout}
+      loggingOut={loggingOut}
+      logoutError={logoutError}
+      apiBaseUrl={API_BASE_URL}
+    />
+  );
 }
 
 export default App;
