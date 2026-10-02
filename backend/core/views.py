@@ -231,3 +231,28 @@ def me_view(request):
 def logout_view(request):
     django_logout(request)
     return JsonResponse({"message": "Logged out successfully."})
+
+##############################
+###### ANALYTICS PAGE ########
+##############################
+from django.db.models import Sum
+from django.db.models.functions import TruncMonth
+
+class SpendingAnalyticsView(generics.GenericAPIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        data = (
+            TollTransaction.objects
+            .filter(vehicle__user=request.user)
+            .annotate(month=TruncMonth('timestamp'))
+            .values('month')
+            .annotate(total=Sum('amount'))
+            .order_by('month')
+        )
+        results = [
+            {"month": entry["month"].strftime("%Y-%m"), "total": float(entry["total"])}
+            for entry in data
+        ]
+        return Response(results)
