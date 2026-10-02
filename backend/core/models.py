@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+import secrets 
 
 
 
@@ -114,6 +115,16 @@ class PaymentMethod(models.Model):
 class FleetOrganization(models.Model):
     name = models.CharField(max_length=150)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='owned_fleets')
+    join_code = models.CharField(max_length=8, unique=True, editable=False, blank=True)
+ 
+    def save(self, *args, **kwargs):
+        if not self.join_code:
+            for _ in range(5):
+                code = secrets.token_hex(4).upper()
+                if not FleetOrganization.objects.filter(join_code=code).exists():
+                    self.join_code = code
+                    break
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

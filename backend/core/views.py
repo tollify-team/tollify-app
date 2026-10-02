@@ -126,12 +126,21 @@ def verify_email(request):
 
 
 def user_data(user):
+    profile = getattr(user, 'profile', None)
+ 
+    fleet_name = None
+    if profile and profile.role == 'fleet_manager':
+        owned = user.owned_fleets.first()
+        fleet_name = owned.name if owned else None
+ 
     return {
         "id": user.pk,
         "username": user.get_username(),
         "email": user.email,
         "first_name": user.first_name,
         "last_name": user.last_name,
+        "role": profile.role if profile else 'individual',  # 'individual' | 'fleet_manager'
+        "fleet_name": fleet_name,
     }
 
 

@@ -15,6 +15,10 @@ import './AuthPage.css';
  * Registration creates an inactive account and emails a verification link.
  * The link opens /api/auth/verify/ on the backend, which redirects back here
  * with ?verified=1 (success) or ?verified=0 (invalid/expired link).
+ *
+ * Registration also supports three account types: an individual driver, a
+ * new fleet (the signer-up becomes its manager), or joining an existing
+ * fleet with a join code.
  */
 
 async function getCsrfToken(apiBaseUrl) {
@@ -52,12 +56,21 @@ const VEHICLE_CLASSES = [
   { value: 'truck', label: 'Commercial truck' },
 ];
 
+const ACCOUNT_TYPES = [
+  { value: 'individual', label: 'Individual' },
+  { value: 'create_fleet', label: 'Create a fleet' },
+  { value: 'join_fleet', label: 'Join a fleet' },
+];
+
 const EMPTY_LOGIN = { email: '', password: '' };
 const EMPTY_SIGNUP = {
   firstName: '',
   lastName: '',
   email: '',
   phone: '',
+  accountType: 'individual',
+  fleetName: '',
+  joinCode: '',
   licensePlate: '',
   plateState: '',
   vehicleClass: 'passenger',
@@ -120,6 +133,14 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
     if (!signup.lastName.trim()) errors.lastName = 'Enter your last name.';
     if (!signup.email.trim()) errors.email = 'Enter an email address.';
     else if (!/\S+@\S+\.\S+/.test(signup.email)) errors.email = 'That email doesn\u2019t look right.';
+
+    if (signup.accountType === 'create_fleet' && !signup.fleetName.trim()) {
+      errors.fleetName = 'Enter a name for your fleet.';
+    }
+    if (signup.accountType === 'join_fleet' && !signup.joinCode.trim()) {
+      errors.joinCode = 'Enter your fleet\u2019s join code.';
+    }
+
     if (!signup.password) errors.password = 'Choose a password.';
     else if (signup.password.length < 8) errors.password = 'Use at least 8 characters.';
     if (signup.confirmPassword !== signup.password) {
@@ -154,6 +175,9 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
             last_name: signup.lastName.trim(),
             email: signup.email.trim(),
             phone: signup.phone.trim() || null,
+            account_type: signup.accountType,
+            fleet_name: signup.accountType === 'create_fleet' ? signup.fleetName.trim() : null,
+            join_code: signup.accountType === 'join_fleet' ? signup.joinCode.trim().toUpperCase() : null,
             license_plate: signup.licensePlate.trim() || null,
             plate_state: signup.licensePlate.trim() ? signup.plateState : null,
             vehicle_class: signup.licensePlate.trim() ? signup.vehicleClass : null,
@@ -187,8 +211,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
         return;
       }
 
-      // Registration creates an inactive account that must be verified by
-      // email first, so it never logs the user in. Send them to the login tab.
+
       if (mode === 'signup') {
         setLogin({ email: signup.email.trim(), password: '' });
         setSignup(EMPTY_SIGNUP);
@@ -399,6 +422,61 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
                   />
                   {fieldErrors.phone && <span className="field-error">{fieldErrors.phone}</span>}
                 </div>
+
+                <div className="field">
+                  <label>Account type</label>
+                  <div className="account-type-row" role="group" aria-label="Choose account type">
+                    {ACCOUNT_TYPES.map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={signup.accountType === value ? 'is-selected' : ''}
+                        aria-pressed={signup.accountType === value}
+                        onClick={() => setSignup({ ...signup, accountType: value })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {signup.accountType === 'create_fleet' && (
+                  <div className="field">
+                    <label htmlFor="signup-fleet-name">Fleet name</label>
+                    <input
+                      id="signup-fleet-name"
+                      type="text"
+                      placeholder="e.g. TL Logistics"
+                      className={fieldErrors.fleetName ? 'has-error' : ''}
+                      value={signup.fleetName}
+                      onChange={(e) => setSignup({ ...signup, fleetName: e.target.value })}
+                    />
+                    {fieldErrors.fleetName && <span className="field-error">{fieldErrors.fleetName}</span>}
+                    <span className="field-hint">
+                      You'll get a join code afterward to invite your drivers.
+                    </span>
+                  </div>
+                )}
+
+                {signup.accountType === 'join_fleet' && (
+                  <div className="field">
+                    <label htmlFor="signup-join-code">Fleet join code</label>
+                    <input
+                      id="signup-join-code"
+                      type="text"
+                      placeholder="e.g. 7F3A9C2B"
+                      className={fieldErrors.joinCode ? 'has-error' : ''}
+                      value={signup.joinCode}
+                      onChange={(e) =>
+                        setSignup({ ...signup, joinCode: e.target.value.toUpperCase() })
+                      }
+                    />
+                    {fieldErrors.joinCode && <span className="field-error">{fieldErrors.joinCode}</span>}
+                    <span className="field-hint">
+                      Get this code from your fleet manager.
+                    </span>
+                  </div>
+                )}
 
                 <div className="field-row field-row--plate">
                   <div className="field">
