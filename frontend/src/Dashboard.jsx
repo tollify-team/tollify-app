@@ -4,8 +4,12 @@ import VehiclesPage from './VehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
 import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
+import AnalyticsPage from './AnalyticsPage';
+import { useAnalytics } from './useAnalytics';
 
-const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics'];
+
+
 
 const PAGE_HEADERS = {
     'My Vehicles': {
@@ -15,6 +19,10 @@ const PAGE_HEADERS = {
     'Toll History': {
         title: 'Toll history',
         subtitle: 'Every toll posted to your vehicles.',
+    },
+    Analytics: {
+        title: 'Analytics',
+        subtitle: 'How your toll spending trends over time.',
     },
     Alerts: {
         title: 'Alerts',
@@ -174,6 +182,13 @@ export default function Dashboard({
         reload: reloadTolls,
     } = useTolls(apiBaseUrl);
 
+    const {
+        spending,
+        loading: analyticsLoading,
+        loadError: analyticsError,
+        reload: reloadAnalytics,
+    } = useAnalytics(apiBaseUrl);
+
     // Any number of vehicles can be active at once — "active" is a real,
     // persisted field on each vehicle (vehicle.is_active), not a single
     // frontend-only selection.
@@ -234,7 +249,15 @@ export default function Dashboard({
                         onReload={reloadTolls}
                     />
                 );
-
+            case 'Analytics':
+                return (
+                    <AnalyticsPage
+                        spending={spending}
+                        loading={analyticsLoading}
+                        loadError={analyticsError}
+                        onReload={reloadAnalytics}
+                    />
+                );
             case 'Alerts':
                 return (
                     <aside className="alerts-panel alerts-panel--page">
