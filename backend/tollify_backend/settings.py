@@ -11,16 +11,24 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+from dotenv import load_dotenv
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-=m84%@=7t4!eto5!13j%(oh!ay9i*ob)#m9ae&6%&(4p^79myw'
+# Reads from the environment; falls back to the dev key for local work only.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-=m84%@=7t4!eto5!13j%(oh!ay9i*ob)#m9ae&6%&(4p^79myw',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -40,6 +48,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'core',
     'corsheaders',
+    'anymail',  # requires: pip install django-anymail
 ]
 
 MIDDLEWARE = [
@@ -123,12 +132,36 @@ STATIC_URL = 'static/'
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+#
+# Values come from the .env file next to manage.py:
+#   EMAIL_BACKEND=anymail.backends.brevo.EmailBackend
+#   BREVO_API_KEY=xkeysib-xxxxxxxx
+#   DEFAULT_FROM_EMAIL=Tollify <your_verified_sender@example.com>
+#
+# If EMAIL_BACKEND is not set, emails just print in the terminal
+# (nothing is actually sent).
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
+
+ANYMAIL = {
+    'BREVO_API_KEY': os.environ.get('BREVO_API_KEY', ''),
 }
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL',
+    'Tollify <noreply@yourdomain.com>',
+)
+
+# Used to build the email-verification link and to redirect back to the app.
+# BACKEND_URL is where Django runs; FRONTEND_URL is where React runs.
+BACKEND_URL = os.environ.get('BACKEND_URL', 'http://localhost:8000').rstrip('/')
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
+
+# CORS / CSRF
 
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',
@@ -139,3 +172,8 @@ CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
 ]
+
+# Session timeout
+SESSION_COOKIE_AGE = 300  # 5 minutes, 300 in seconds
+SESSION_SAVE_EVERY_REQUEST = True  # resets the timeout on activity (sliding expiration)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # keep False so timeout is time-based, not just "closed the tab"

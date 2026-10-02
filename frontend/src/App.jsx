@@ -143,6 +143,7 @@ function App() {
     onLogout={handleLogout}
     loggingOut={loggingOut}
     logoutError={logoutError}
+    apiBaseUrl={API_BASE_URL}
   />
 );
 }

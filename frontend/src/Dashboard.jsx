@@ -1,67 +1,15 @@
 import React, { useState } from 'react';
 import './Dashboard.css';
 import VehiclesPage from './VehiclesPage';
+import TollHistoryPage from './TollHistoryPage';
 import { useVehicles } from './useVehicles';
+import { useTolls } from './useTolls';
+import AnalyticsPage from './AnalyticsPage';
+import { useAnalytics } from './useAnalytics';
 
-const tolls = [
-    {
-        id: 1,
-        date: 'Sep 16, 2026',
-        time: '4:32 PM',
-        location: 'I-294 / Touhy Ave',
-        agency: 'Illinois Tollway',
-        vehicle: 'ABC-1234',
-        amount: 4.75,
-        status: 'Unpaid',
-    },
-    {
-        id: 2,
-        date: 'Sep 12, 2026',
-        time: '11:18 AM',
-        location: 'I-90 / Jane Addams',
-        agency: 'Illinois Tollway',
-        vehicle: 'ABC-1234',
-        amount: 3.80,
-        status: 'Paid',
-    },
-    {
-        id: 3,
-        date: 'Sep 8, 2026',
-        time: '7:46 PM',
-        location: 'Indiana Toll Road',
-        agency: 'ITRCC',
-        vehicle: 'ABC-1234',
-        amount: 6.25,
-        status: 'Due Soon',
-    },
-    {
-        id: 4,
-        date: 'Sep 2, 2026',
-        time: '2:05 PM',
-        location: 'Chicago Skyway',
-        agency: 'Skyway',
-        vehicle: 'ABC-1234',
-        amount: 7.20,
-        status: 'Paid',
-    },
-];
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics'];
 
-const alerts = [
-    {
-        id: 1,
-        type: 'warning',
-        title: 'Payment due soon',
-        message: '$6.25 toll on Indiana Toll Road is due Sep 20.',
-    },
-    {
-        id: 2,
-        type: 'new',
-        title: 'New toll detected',
-        message: 'A $4.75 toll was posted from I-294 / Touhy Ave.',
-    },
-];
 
-const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts'];
 
 const PAGE_HEADERS = {
     'My Vehicles': {
@@ -71,6 +19,10 @@ const PAGE_HEADERS = {
     'Toll History': {
         title: 'Toll history',
         subtitle: 'Every toll posted to your vehicles.',
+    },
+    Analytics: {
+        title: 'Analytics',
+        subtitle: 'How your toll spending trends over time.',
     },
     Alerts: {
         title: 'Alerts',
@@ -93,50 +45,80 @@ function StatusBadge({ status }) {
 }
 
 function TollTable({ rows }) {
-    return (
-        <div className="toll-table-wrapper">
-            <table className="toll-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Location</th>
-                        <th>Vehicle</th>
-                        <th>Amount</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
+  return (
+    <div className="toll-table-wrapper">
+      <table className="toll-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Location</th>
+            <th>Vehicle</th>
+            <th>Amount</th>
+            <th>Status</th>
+          </tr>
+        </thead>
 
-                <tbody>
-                    {rows.map((toll) => (
-                        <tr key={toll.id}>
-                            <td>
-                                <strong>{toll.date}</strong>
-                                <span>{toll.time}</span>
-                            </td>
+        <tbody>
+          {rows.map((toll) => {
+            const date = new Date(toll.timestamp);
 
-                            <td>
-                                <strong>{toll.location}</strong>
-                                <span>{toll.agency}</span>
-                            </td>
+            const formattedDate = date.toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            });
 
-                            <td>{toll.vehicle}</td>
+            const formattedTime = date.toLocaleTimeString(undefined, {
+              hour: 'numeric',
+              minute: '2-digit',
+            });
 
-                            <td className="toll-amount">
-                                ${toll.amount.toFixed(2)}
-                            </td>
+            const status =
+              toll.status.charAt(0).toUpperCase() + toll.status.slice(1);
 
-                            <td>
-                                <StatusBadge status={toll.status} />
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
+            return (
+              <tr key={toll.id}>
+                <td>
+                  <strong>{formattedDate}</strong>
+                  <span>{formattedTime}</span>
+                </td>
+
+                <td>
+                  <strong>{toll.location}</strong>
+                  <span>{toll.agency_name}</span>
+                </td>
+
+                <td>{toll.vehicle_plate}</td>
+
+                <td className="toll-amount">
+                  ${Number(toll.amount).toFixed(2)}
+                </td>
+
+                <td>
+                  <StatusBadge status={status} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
-function AlertList({ items }) {
+function AlertList({ items, loading, loadError }) {
+    if (loading) {
+        return <p className="page-empty">Loading alerts&hellip;</p>;
+    }
+
+    if (loadError) {
+        return <p className="page-empty">{loadError}</p>;
+    }
+
+    if (items.length === 0) {
+        return <p className="page-empty">No alerts right now.</p>;
+    }
+
     return (
         <div className="alert-list">
             {items.map((alert) => (
@@ -180,7 +162,6 @@ export default function Dashboard({
   apiBaseUrl = '',
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
-    const [activeVehicleId, setActiveVehicleId] = useState(null);
 
     const {
         vehicles,
@@ -190,24 +171,55 @@ export default function Dashboard({
         addVehicle,
         updateVehicle,
         deleteVehicle,
+        toggleActive,
     } = useVehicles(apiBaseUrl);
 
-    const activeVehicle =
-        vehicles.find((v) => v.id === activeVehicleId) ?? vehicles[0] ?? null;
+    const {
+        tolls,
+        alerts,
+        loading: tollsLoading,
+        loadError: tollsError,
+        reload: reloadTolls,
+    } = useTolls(apiBaseUrl);
 
-    const totalThisMonth = tolls.reduce(
-        (total, toll) => total + toll.amount,
+    const {
+        spending,
+        loading: analyticsLoading,
+        loadError: analyticsError,
+        reload: reloadAnalytics,
+    } = useAnalytics(apiBaseUrl);
+
+    // Any number of vehicles can be active at once — "active" is a real,
+    // persisted field on each vehicle (vehicle.is_active), not a single
+    // frontend-only selection.
+    const activeVehicles = vehicles.filter((v) => v.is_active);
+
+    const now = new Date();
+
+    const tollsThisMonth = tolls.filter((toll) => {
+        const tollDate = new Date(toll.timestamp);
+
+        return (
+            tollDate.getMonth() === now.getMonth() &&
+            tollDate.getFullYear() === now.getFullYear()
+        );
+    });
+
+    const totalThisMonth = tollsThisMonth.reduce(
+        (total, toll) => total + Number(toll.amount),
         0
     );
 
     const unpaidTolls = tolls.filter(
-        (toll) => toll.status === 'Unpaid' || toll.status === 'Due Soon'
+        (toll) => toll.status === 'unpaid' || toll.status === 'pending'
     );
 
     const amountDue = unpaidTolls.reduce(
-        (total, toll) => total + toll.amount,
+        (total, toll) => total + Number(toll.amount),
         0
     );
+
+    const recentTolls = tolls.slice(0, 4);
 
     const firstName = user?.first_name || 'Driver';
 
@@ -223,16 +235,41 @@ export default function Dashboard({
                         onAdd={addVehicle}
                         onUpdate={updateVehicle}
                         onDelete={deleteVehicle}
-                        activeVehicleId={activeVehicle?.id ?? null}
-                        onSelectActive={setActiveVehicleId}
+                        onToggleActive={toggleActive}
                     />
                 );
 
             case 'Toll History':
-                return <ComingSoonPage name="Toll history" />;
-
+                return (
+                    <TollHistoryPage
+                        tolls={tolls}
+                        vehicles={vehicles}
+                        loading={tollsLoading}
+                        loadError={tollsError}
+                        onReload={reloadTolls}
+                    />
+                );
+            case 'Analytics':
+                return (
+                    <AnalyticsPage
+                        spending={spending}
+                        loading={analyticsLoading}
+                        loadError={analyticsError}
+                        onReload={reloadAnalytics}
+                    />
+                );
             case 'Alerts':
-                return <ComingSoonPage name="Alerts" />;
+                return (
+                    <aside className="alerts-panel alerts-panel--page">
+                        <div className="section-heading">
+                            <div>
+                                <p className="section-kicker">NOTIFICATIONS</p>
+                                <h2>All alerts</h2>
+                            </div>
+                        </div>
+                        <AlertList items={alerts} loading={tollsLoading} loadError={tollsError} />
+                    </aside>
+                );
 
             case 'Settings':
                 return <ComingSoonPage name="Settings" />;
@@ -243,19 +280,29 @@ export default function Dashboard({
                         <section className="vehicle-bar">
 
                             <div>
-                                <span className="vehicle-label">ACTIVE VEHICLE</span>
-                                {activeVehicle ? (
-                                    <>
-                                        <strong>{activeVehicle.license_plate}</strong>
-                                        <span className="vehicle-state">{activeVehicle.state}</span>
-                                    </>
+                                <span className="vehicle-label">ACTIVE VEHICLES</span>
+                                {activeVehicles.length > 0 ? (
+                                    activeVehicles.map((v) => (
+                                        <span
+                                            key={v.id}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '0.4rem',
+                                                marginRight: '0.6rem',
+                                            }}
+                                        >
+                                            <strong>{v.license_plate}</strong>
+                                            <span className="vehicle-state">{v.state}</span>
+                                        </span>
+                                    ))
                                 ) : (
-                                    <strong>No vehicle yet</strong>
+                                    <strong>No active vehicles</strong>
                                 )}
                             </div>
 
                             <button onClick={() => setActivePage('My Vehicles')}>
-                                {vehicles.length ? 'Change vehicle' : 'Add vehicle'}
+                                {vehicles.length ? 'Manage vehicles' : 'Add vehicle'}
                             </button>
 
                         </section>
@@ -269,7 +316,10 @@ export default function Dashboard({
                                 </div>
 
                                 <strong>${totalThisMonth.toFixed(2)}</strong>
-                                <p>{tolls.length} toll transactions</p>
+                                <p>
+                                    {tollsThisMonth.length}{' '}
+                                    {tollsThisMonth.length === 1 ? 'toll transaction' : 'toll transactions'}
+                                </p>
                             </article>
 
                             <article className="stat-card">
@@ -290,7 +340,8 @@ export default function Dashboard({
 
                                 <strong>{vehicles.length}</strong>
                                 <p>
-                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'} currently tracked
+                                    {activeVehicles.length} active of {vehicles.length}{' '}
+                                    {vehicles.length === 1 ? 'vehicle' : 'vehicles'}
                                 </p>
                             </article>
 
@@ -308,12 +359,13 @@ export default function Dashboard({
 
                                     <button
                                         className="text-button"
+                                        onClick={() => setActivePage('Toll History')}
                                     >
                                         View all
                                     </button>
                                 </div>
 
-                                <TollTable rows={tolls} />
+                                <TollTable rows={recentTolls} />
 
                             </div>
 
@@ -326,10 +378,11 @@ export default function Dashboard({
                                     </div>
                                 </div>
 
-                                <AlertList items={alerts} />
+                                <AlertList items={alerts} loading={tollsLoading} loadError={tollsError} />
 
                                 <button
                                     className="alert-button"
+                                    onClick={() => setActivePage('Alerts')}
                                 >
                                     View all alerts
                                 </button>
@@ -429,6 +482,7 @@ export default function Dashboard({
                         <button
                             className="notification-button"
                             aria-label="Notifications"
+                            onClick={() => setActivePage('Alerts')}
                         >
                             <span className="notification-dot" />
                             ♢
