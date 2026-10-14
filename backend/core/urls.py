@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import SimpleRouter
 
 from . import views
+from .admin_views import AdminUserDetailView, AdminUserListView
 from .views import RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView
 
 
@@ -23,4 +24,6 @@ urlpatterns = [
     path("auth/password-reset/confirm/", views.password_reset_confirm, name="password_reset_confirm"),
     path("", include(router.urls)),
     path("analytics/spending/", SpendingAnalyticsView.as_view(), name="analytics_spending"),
+    path("admin/users/", AdminUserListView.as_view(), name="admin_user_list"),
+    path("admin/users/<int:pk>/", AdminUserDetailView.as_view(), name="admin_user_detail"),
 ]

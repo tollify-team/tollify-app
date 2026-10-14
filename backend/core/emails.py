@@ -88,3 +88,21 @@ def send_password_changed_email(user):
         "email account too.\n\n"
         "— Tollify",
     )
+
+def send_account_deleted_email(to, first_name=""):
+    """Tells a person their account was removed by a Tollify administrator.
+    Takes the address and first name directly (not a User) because it runs
+    right after the account has been deleted from the database."""
+    return send_email(
+        to,
+        "Your Tollify account was deleted",
+        f"Hi {first_name or 'there'},\n\n"
+        "Your Tollify account was deleted by a Tollify administrator. "
+        "Your vehicles, toll history, alerts and other account data have "
+        "been permanently removed, and you can no longer log in with this "
+        "account.\n\n"
+        "If you think this was a mistake, please contact Tollify support. "
+        "You're welcome to create a new account at any time: "
+        f"{settings.FRONTEND_URL}\n\n"
+        "— Tollify",
+    )

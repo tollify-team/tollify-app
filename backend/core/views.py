@@ -148,7 +148,9 @@ def user_data(user):
         "email": user.email,
         "first_name": user.first_name,
         "last_name": user.last_name,
-        "role": profile.role if profile else 'individual',  # 'individual' | 'fleet_manager'
+        # 'individual' | 'fleet_manager' | 'admin'
+        # Admins are created from the terminal (createsuperuser), never via signup.
+        "role": 'admin' if user.is_staff else (profile.role if profile else 'individual'),
         "fleet_name": fleet_name,
     }
 
