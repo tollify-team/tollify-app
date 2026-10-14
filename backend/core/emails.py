@@ -128,3 +128,23 @@ def send_account_self_deleted_email(to, first_name=""):
         "the password on your email account.\n\n"
         "— Tollify",
     )
+
+
+def send_admin_access_email(user):
+    """Tells someone they've just been given admin access to Tollify."""
+    return send_email(
+        user.email,
+        "You've been given admin access to Tollify",
+        f"Hi {user.first_name or user.get_username() or 'there'},\n\n"
+        "You've been assigned administrator access to the Tollify app.\n\n"
+        "What you can do as an admin:\n"
+        "  - See every registered user and when they last signed in\n"
+        "  - Open a user's profile and remove their account\n\n"
+        f"To get started, log in at {settings.FRONTEND_URL} with this email "
+        "address and your password. If you don't know your password yet, "
+        "choose \"Forgot password?\" on the login page to set one.\n\n"
+        "Please keep your login private: admin access can permanently delete "
+        "other people's accounts.\n\n"
+        "If you weren't expecting this, contact the Tollify team right away.\n\n"
+        "— Tollify",
+    )
