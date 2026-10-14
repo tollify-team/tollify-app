@@ -1,0 +1,96 @@
+/* Settings page for individual users. Builds on Dashboard.css; every rule
+   here is prefixed `settings-` so nothing else is affected. */
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-danger {
+  border-color: #f0c9c2;
+}
+
+.settings-danger__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+
+  padding: 1.1rem 1.2rem 1.3rem;
+}
+
+.settings-danger__body p {
+  margin: 0;
+
+  color: var(--ink-600);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+p.settings-danger__error {
+  color: var(--alert-red);
+}
+
+.settings-label {
+  color: var(--ink-900);
+  font-size: 0.82rem;
+}
+
+.settings-input {
+  width: 100%;
+  max-width: 340px;
+
+  padding: 0.55rem 0.7rem;
+
+  border: 1px solid var(--fog-200);
+  border-radius: 7px;
+
+  background: white;
+  color: var(--ink-900);
+
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.settings-input:focus-visible {
+  outline: 2px solid var(--sign-green);
+  outline-offset: 2px;
+}
+
+.settings-danger__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.settings-delete-button {
+  padding: 0.6rem 1rem;
+
+  border: 1px solid var(--alert-red);
+  border-radius: 7px;
+
+  background: var(--alert-red);
+  color: white;
+
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.settings-delete-button:hover:not(:disabled) {
+  background: #c9402b;
+  border-color: #c9402b;
+}
+
+.settings-delete-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.settings-delete-button:focus-visible {
+  outline: 2px solid var(--lane-yellow);
+  outline-offset: 2px;
+}

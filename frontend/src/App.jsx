@@ -152,6 +152,10 @@ function App() {
       loggingOut={loggingOut}
       logoutError={logoutError}
       apiBaseUrl={API_BASE_URL}
+      onAccountDeleted={() => {
+        setLogoutError('');
+        setUser(null);
+      }}
     />
   );
 }
