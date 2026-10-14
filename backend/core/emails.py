@@ -106,3 +106,25 @@ def send_account_deleted_email(to, first_name=""):
         f"{settings.FRONTEND_URL}\n\n"
         "— Tollify",
     )
+
+
+def send_account_self_deleted_email(to, first_name=""):
+    """Confirmation sent after a user deletes their own account. Like
+    send_account_deleted_email it takes plain values, because the account is
+    already gone from the database when this runs."""
+    when = timezone.now().strftime("%B %d, %Y at %H:%M UTC")
+    return send_email(
+        to,
+        "Your Tollify account was deleted",
+        f"Hi {first_name or 'there'},\n\n"
+        f"Your Tollify account was deleted on {when}, at your request. "
+        "Your vehicles, toll history, alerts and other account data have "
+        "been permanently removed, and you can no longer log in with this "
+        "account.\n\n"
+        "If this was you, there's nothing else to do. You're welcome to "
+        f"create a new account at any time: {settings.FRONTEND_URL}\n\n"
+        "If this wasn't you, someone may have had access to your account "
+        "and password. Please contact Tollify support right away and change "
+        "the password on your email account.\n\n"
+        "— Tollify",
+    )
