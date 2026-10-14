@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import './AuthPage.css';
 
 /**
- * AuthPage — login + account creation
+ * AuthPage — login + account creation + password reset
  *
  * Talks to a Django backend over...
  *   POST /api/auth/login/
  *   POST /api/auth/register/
+ *   POST /api/auth/password-reset/           (forgot password: send the email)
+ *   POST /api/auth/password-reset/confirm/   (set the new password)
  *
  * Both are expected to set Django's session cookie on success and return
  * JSON like { user: {...} } on success or { detail: "..." } /
@@ -19,6 +21,11 @@ import './AuthPage.css';
  * Registration also supports three account types: an individual driver, a
  * new fleet (the signer-up becomes its manager), or joining an existing
  * fleet with a join code.
+ *
+ * Password reset: "Forgot password?" asks for an email and the backend mails
+ * a link back to this page with ?reset_uid=...&reset_token=... . Those two
+ * values open the "choose a new password" screen and are removed from the
+ * address bar straight away.
  */
 
 async function getCsrfToken(apiBaseUrl) {
@@ -76,6 +83,17 @@ const ACCOUNT_TYPES = [
   },
 ];
 
+// Heading + subheading for each screen.
+const HEADINGS = {
+  login: ['Welcome back', 'Log in to see your recent tolls and alerts.'],
+  signup: ['Set up Tollify', 'Takes about a minute. Add a vehicle now or later.'],
+  forgot: [
+    'Reset your password',
+    'Enter the email on your account and we\u2019ll send you a link to choose a new one.',
+  ],
+  reset: ['Choose a new password', 'Pick a new password for your Tollify account.'],
+};
+
 // Backend (snake_case) error keys -> the camelCase keys used by this form.
 const SERVER_FIELD_MAP = {
   first_name: 'firstName',
@@ -99,6 +117,7 @@ function mapServerErrors(errors) {
 }
 
 const EMPTY_LOGIN = { email: '', password: '' };
+const EMPTY_RESET = { password: '', confirmPassword: '' };
 const EMPTY_SIGNUP = {
   firstName: '',
   lastName: '',
@@ -135,12 +154,27 @@ function readVerifiedFlag() {
   return null;
 }
 
+// Reads ?reset_uid=...&reset_token=... from the link in the reset email.
+function readResetParams() {
+  const params = new URLSearchParams(window.location.search);
+  const uid = params.get('reset_uid');
+  const token = params.get('reset_token');
+  return uid && token ? { uid, token } : null;
+}
+
 export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
   const verifiedFlag = readVerifiedFlag();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'signup'
+  // Captured once on first render; the URL is cleaned right after (see effect).
+  const [resetParams, setResetParams] = useState(readResetParams);
+
+  const [mode, setMode] = useState(() =>
+    readResetParams() ? 'reset' : 'login'
+  ); // 'login' | 'signup' | 'forgot' | 'reset'
   const [login, setLogin] = useState(EMPTY_LOGIN);
   const [signup, setSignup] = useState(EMPTY_SIGNUP);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetForm, setResetForm] = useState(EMPTY_RESET);
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState(
     verifiedFlag && !verifiedFlag.ok ? verifiedFlag.message : ''
@@ -150,9 +184,11 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
   );
   const [submitting, setSubmitting] = useState(false);
 
-  // Clean ?verified=... out of the address bar so a refresh doesn't repeat it.
+  // Clean ?verified=... and the reset link values out of the address bar so a
+  // refresh doesn't repeat them and the token doesn't linger in the history.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has('verified')) {
+    const params = new URLSearchParams(window.location.search);
+    if (['verified', 'reset_uid', 'reset_token'].some((key) => params.has(key))) {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
@@ -163,6 +199,7 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
     setFieldErrors({});
     setServerError('');
     setSuccessMessage('');
+    setResetForm(EMPTY_RESET);
   }
 
   function validateLogin() {
@@ -300,7 +337,127 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
     }
   }
 
+  // "Forgot password?" -> ask the backend to email a reset link.
+  async function submitForgot(e) {
+    e.preventDefault();
+    if (submitting) return;
+
+    setServerError('');
+    setSuccessMessage('');
+
+    const errors = {};
+    if (!forgotEmail.trim()) errors.email = 'Enter the email on your account.';
+    else if (!/\S+@\S+\.\S+/.test(forgotEmail)) errors.email = 'That email doesn\u2019t look right.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      const csrfToken = await getCsrfToken(apiBaseUrl);
+
+      const res = await fetch(`${apiBaseUrl}/api/auth/password-reset/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setServerError(data.error || 'Something went wrong. Please try again.');
+        return;
+      }
+
+      // The backend gives the same answer whether or not the email has an
+      // account, so we just show its message and go back to the login tab.
+      setLogin({ email: forgotEmail.trim(), password: '' });
+      setForgotEmail('');
+      setMode('login');
+      setSuccessMessage(
+        data.message ||
+          'If an account exists for that email, we\u2019ve sent a password reset link. Check your inbox and spam folder.'
+      );
+    } catch {
+      setServerError('Could not send the reset email. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Reset screen (opened from the emailed link) -> save the new password.
+  async function submitReset(e) {
+    e.preventDefault();
+    if (submitting) return;
+
+    setServerError('');
+    setSuccessMessage('');
+
+    const errors = {};
+    if (!resetForm.password) errors.password = 'Choose a new password.';
+    else if (resetForm.password.length < 8) errors.password = 'Use at least 8 characters.';
+    if (resetForm.confirmPassword !== resetForm.password) {
+      errors.confirmPassword = 'Passwords don\u2019t match.';
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    if (!resetParams) {
+      setServerError('This reset link is invalid or has expired. Please request a new one.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const csrfToken = await getCsrfToken(apiBaseUrl);
+
+      const res = await fetch(`${apiBaseUrl}/api/auth/password-reset/confirm/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({
+          uid: resetParams.uid,
+          token: resetParams.token,
+          password: resetForm.password,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        if (data.errors) setFieldErrors(mapServerErrors(data.errors));
+        setServerError(data.error || 'Something went wrong. Please try again.');
+        return;
+      }
+
+      setResetParams(null);
+      setResetForm(EMPTY_RESET);
+      setLogin({ email: login.email, password: '' });
+      setMode('login');
+      setSuccessMessage('Password updated. Log in with your new password.');
+    } catch {
+      setServerError('Could not update your password. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const plateEntered = Boolean(signup.licensePlate.trim());
+  const [heading, subheading] = HEADINGS[mode];
+  const onSubmit =
+    mode === 'forgot' ? submitForgot : mode === 'reset' ? submitReset : submit;
+
+  let submitLabel;
+  if (mode === 'login') submitLabel = submitting ? 'Logging in\u2026' : 'Log in';
+  else if (mode === 'signup') submitLabel = submitting ? 'Creating account\u2026' : 'Create account';
+  else if (mode === 'forgot') submitLabel = submitting ? 'Sending\u2026' : 'Send reset link';
+  else submitLabel = submitting ? 'Saving\u2026' : 'Set new password';
 
   return (
     <div className="auth-page">
@@ -346,44 +503,37 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
 
       <div className="auth-form-panel">
         <div className="auth-card">
-          <div className="auth-toggle" role="tablist" aria-label="Choose login or account creation">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={mode === 'login' ? 'is-active' : ''}
-              onClick={() => switchMode('login')}
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signup'}
-              className={mode === 'signup' ? 'is-active' : ''}
-              onClick={() => switchMode('signup')}
-            >
-              Create account
-            </button>
-          </div>
-
-          {mode === 'login' ? (
-            <>
-              <h2>Welcome back</h2>
-              <p className="auth-sub">Log in to see your recent tolls and alerts.</p>
-            </>
-          ) : (
-            <>
-              <h2>Set up Tollify</h2>
-              <p className="auth-sub">Takes about a minute. Add a vehicle now or later.</p>
-            </>
+          {(mode === 'login' || mode === 'signup') && (
+            <div className="auth-toggle" role="tablist" aria-label="Choose login or account creation">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={mode === 'login' ? 'is-active' : ''}
+                onClick={() => switchMode('login')}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signup'}
+                className={mode === 'signup' ? 'is-active' : ''}
+                onClick={() => switchMode('signup')}
+              >
+                Create account
+              </button>
+            </div>
           )}
+
+          <h2>{heading}</h2>
+          <p className="auth-sub">{subheading}</p>
 
           {serverError && <div className="auth-banner is-error">{serverError}</div>}
           {successMessage && <div className="auth-banner is-success">{successMessage}</div>}
 
-          <form onSubmit={submit} noValidate>
-            {mode === 'login' ? (
+          <form onSubmit={onSubmit} noValidate>
+            {mode === 'login' && (
               <>
                 <div className="field">
                   <label htmlFor="login-email">Email</label>
@@ -413,10 +563,21 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
 
                 <div className="auth-row-between">
                   <span />
-                  <a href="/password-reset">Forgot password?</a>
+                  <a
+                    href="/password-reset"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setForgotEmail(login.email);
+                      switchMode('forgot');
+                    }}
+                  >
+                    Forgot password?
+                  </a>
                 </div>
               </>
-            ) : (
+            )}
+
+            {mode === 'signup' && (
               <>
                 <p className="auth-required-note">
                   <span className="req" aria-hidden="true">*</span> Required field
@@ -680,30 +841,99 @@ export default function AuthPage({ apiBaseUrl = '', onAuthSuccess }) {
               </>
             )}
 
+            {mode === 'forgot' && (
+              <div className="field">
+                <label htmlFor="forgot-email">
+                  Email <Req />
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  aria-required="true"
+                  className={fieldErrors.email ? 'has-error' : ''}
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                />
+                {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+              </div>
+            )}
+
+            {mode === 'reset' && (
+              <>
+                <div className="field">
+                  <label htmlFor="reset-password">
+                    New password <Req />
+                  </label>
+                  <input
+                    id="reset-password"
+                    type="password"
+                    autoComplete="new-password"
+                    aria-required="true"
+                    className={fieldErrors.password ? 'has-error' : ''}
+                    value={resetForm.password}
+                    onChange={(e) => setResetForm({ ...resetForm, password: e.target.value })}
+                  />
+                  {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="reset-confirm">
+                    Confirm new password <Req />
+                  </label>
+                  <input
+                    id="reset-confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    aria-required="true"
+                    className={fieldErrors.confirmPassword ? 'has-error' : ''}
+                    value={resetForm.confirmPassword}
+                    onChange={(e) =>
+                      setResetForm({ ...resetForm, confirmPassword: e.target.value })
+                    }
+                  />
+                  {fieldErrors.confirmPassword && (
+                    <span className="field-error">{fieldErrors.confirmPassword}</span>
+                  )}
+                </div>
+              </>
+            )}
+
             <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting
-                ? mode === 'login'
-                  ? 'Logging in\u2026'
-                  : 'Creating account\u2026'
-                : mode === 'login'
-                ? 'Log in'
-                : 'Create account'}
+              {submitLabel}
             </button>
           </form>
 
           <div className="auth-switch">
-            {mode === 'login' ? (
+            {mode === 'login' && (
               <>
                 New to Tollify?{' '}
                 <button type="button" onClick={() => switchMode('signup')}>
                   Create an account
                 </button>
               </>
-            ) : (
+            )}
+            {mode === 'signup' && (
               <>
                 Already have an account?{' '}
                 <button type="button" onClick={() => switchMode('login')}>
                   Log in
+                </button>
+              </>
+            )}
+            {mode === 'forgot' && (
+              <>
+                Remembered it?{' '}
+                <button type="button" onClick={() => switchMode('login')}>
+                  Back to log in
+                </button>
+              </>
+            )}
+            {mode === 'reset' && (
+              <>
+                Link not working?{' '}
+                <button type="button" onClick={() => switchMode('forgot')}>
+                  Request a new one
                 </button>
               </>
             )}
