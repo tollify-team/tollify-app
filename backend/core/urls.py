@@ -19,6 +19,8 @@ urlpatterns = [
     path("auth/login/", views.login_view, name="login"),
     path("auth/me/", views.me_view, name="me"),
     path("auth/logout/", views.logout_view, name="logout"),
+    path("auth/password-reset/", views.password_reset_request, name="password_reset_request"),
+    path("auth/password-reset/confirm/", views.password_reset_confirm, name="password_reset_confirm"),
     path("", include(router.urls)),
     path("analytics/spending/", SpendingAnalyticsView.as_view(), name="analytics_spending"),
 ]

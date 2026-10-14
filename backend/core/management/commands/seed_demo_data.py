@@ -2,38 +2,42 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from core.models import Notification, TollAgency, TollTransaction
+from core.models import FleetOrganization, Notification, TollAgency, TollTransaction
 
-AGENCIES = [
-    ("Illinois Tollway", "IL"),
-    ("Indiana Toll Road (ITRCC)", "IN"),
-    ("Chicago Skyway", "IL"),
-    ("E-ZPass", "NJ"),
-    ("SunPass", "FL"),
-]
-
-LOCATIONS = [
-    "I-294 / Touhy Ave",
-    "I-90 / Jane Addams",
-    "Indiana Toll Road MP 15",
-    "Chicago Skyway Plaza",
-    "I-95 / Exit 8",
-    "Turnpike Mile 45",
-]
+# Each agency keeps its own realistic set of locations, so a transaction
+# never pairs e.g. a Florida agency with an Illinois tollway location.
+AGENCY_LOCATIONS = {
+    "Illinois Tollway": ("IL", ["I-294 / Touhy Ave", "I-90 / Jane Addams", "I-88 / Aurora"]),
+    "Indiana Toll Road (ITRCC)": ("IN", ["Indiana Toll Road MP 15", "Indiana Toll Road MP 42"]),
+    "Chicago Skyway": ("IL", ["Chicago Skyway Plaza"]),
+    "E-ZPass": ("NJ", ["NJ Turnpike Exit 8", "Garden State Parkway MP 105"]),
+    "SunPass": ("FL", ["Florida's Turnpike MP 45", "I-95 Express Lanes Miami"]),
+}
 
 STATUS_CHOICES = ["paid", "paid", "paid", "unpaid", "unpaid", "pending"]
 
 
 class Command(BaseCommand):
-    help = "Seed synthetic toll agencies, toll transactions, and notifications for demo purposes."
+    help = (
+        "Seed synthetic toll agencies, toll transactions, and notifications for demo "
+        "purposes. Never creates user accounts — only adds toll activity for users "
+        "and vehicles that already exist via real registration."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--email",
-            help="Only seed data for the user with this email. If omitted, seeds for every user with at least one vehicle.",
+            help="Only seed data for the user with this email.",
+        )
+        parser.add_argument(
+            "--join-code",
+            help=(
+                "Seed data for every real member (manager + drivers) of the fleet "
+                "with this join code, instead of a single --email."
+            ),
         )
         parser.add_argument(
             "--count",
@@ -45,8 +49,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         User = get_user_model()
 
+        if options["email"] and options["join_code"]:
+            raise CommandError("Use either --email or --join-code, not both.")
+
         agencies = []
-        for name, state in AGENCIES:
+        for name, (state, _locations) in AGENCY_LOCATIONS.items():
             agency, _ = TollAgency.objects.get_or_create(name=name, defaults={"state": state})
             agencies.append(agency)
 
@@ -55,6 +62,21 @@ class Command(BaseCommand):
             if not users.exists():
                 self.stderr.write(self.style.ERROR(f"No user found with email {options['email']}"))
                 return
+
+        elif options["join_code"]:
+            code = options["join_code"].strip().upper()
+            try:
+                fleet = FleetOrganization.objects.get(join_code=code)
+            except FleetOrganization.DoesNotExist:
+                raise CommandError(f"No fleet found with join code {code}")
+
+            users = User.objects.filter(fleet_memberships__fleet=fleet).distinct()
+            if not users.exists():
+                self.stderr.write(
+                    self.style.ERROR(f"Fleet '{fleet.name}' ({code}) has no real members yet.")
+                )
+                return
+
         else:
             users = User.objects.filter(vehicles__isnull=False).distinct()
 
@@ -64,6 +86,9 @@ class Command(BaseCommand):
         for user in users:
             vehicles = list(user.vehicles.all())
             if not vehicles:
+                self.stdout.write(
+                    self.style.WARNING(f"Skipping {user.email} — no vehicle added yet.")
+                )
                 continue
 
             users_touched += 1
@@ -71,6 +96,7 @@ class Command(BaseCommand):
             for vehicle in vehicles:
                 for _ in range(options["count"]):
                     agency = random.choice(agencies)
+                    _state, locations = AGENCY_LOCATIONS[agency.name]
                     status = random.choice(STATUS_CHOICES)
                     days_ago = random.randint(0, 30)
                     timestamp = timezone.now() - timedelta(
@@ -81,7 +107,7 @@ class Command(BaseCommand):
                     TollTransaction.objects.create(
                         vehicle=vehicle,
                         toll_agency=agency,
-                        location=random.choice(LOCATIONS),
+                        location=random.choice(locations),
                         amount=round(random.uniform(2.5, 9.5), 2),
                         timestamp=timestamp,
                         status=status,

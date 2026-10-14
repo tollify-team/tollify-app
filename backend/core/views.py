@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 from django.conf import settings
@@ -5,10 +6,16 @@ from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
+from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
@@ -20,6 +27,8 @@ from rest_framework.response import Response
 from .emails import (
     EMAIL_VERIFY_MAX_AGE,
     EMAIL_VERIFY_SALT,
+    send_password_changed_email,
+    send_password_reset_email,
     send_verification_email,
     send_welcome_email,
 )
@@ -240,6 +249,136 @@ def me_view(request):
 def logout_view(request):
     django_logout(request)
     return JsonResponse({"message": "Logged out successfully."})
+
+
+##############################
+###### PASSWORD RESET ########
+##############################
+# Flow:
+#   1. React "Forgot password?" -> POST /api/auth/password-reset/ {email}
+#      Always answers with the same message so it can't be used to discover
+#      which emails have accounts. If exactly one active account matches, a
+#      reset link is emailed (see send_password_reset_email in emails.py).
+#   2. The link opens the React app (?reset_uid=...&reset_token=...), which
+#      shows a "choose a new password" form.
+#   3. React -> POST /api/auth/password-reset/confirm/ {uid, token, password}
+#      The token is checked, the password is run through the same validators
+#      as signup, then saved. Saving a new password also logs out every
+#      existing session for that account and kills the token (it can't be
+#      reused).
+
+PASSWORD_RESET_REQUEST_MESSAGE = (
+    "If an account exists for that email, we've sent a password reset link. "
+    "Check your inbox and spam folder."
+)
+INVALID_RESET_LINK_MESSAGE = (
+    "This reset link is invalid or has expired. Please request a new one."
+)
+# At most one reset email per address every this many seconds (stops someone
+# from flooding a person's inbox or burning through the email quota).
+PASSWORD_RESET_COOLDOWN_SECONDS = 60
+
+
+def _read_json_body(request):
+    """Same checks login_view makes. Returns (data, error_response)."""
+    if request.content_type != "application/json":
+        return None, JsonResponse(
+            {"error": "Content-Type must be application/json."},
+            status=415,
+        )
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None, JsonResponse({"error": "Invalid JSON."}, status=400)
+    if not isinstance(data, dict):
+        return None, JsonResponse({"error": "Expected a JSON object."}, status=400)
+    return data, None
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def password_reset_request(request):
+    data, error = _read_json_body(request)
+    if error:
+        return error
+
+    email = data.get("email")
+    if not isinstance(email, str) or not email.strip():
+        return JsonResponse({"error": "Email is required."}, status=400)
+
+    email = email.strip().lower()
+
+    # Only the first request per address in each cooldown window sends mail.
+    # Everyone gets the identical response either way.
+    if len(email) <= 254:
+        cache_key = "pwreset:" + hashlib.sha256(email.encode("utf-8")).hexdigest()
+        if cache.add(cache_key, True, PASSWORD_RESET_COOLDOWN_SECONDS):
+            User = get_user_model()
+            # Active accounts only: an unverified account has to verify its
+            # email first, so a reset can't be used to skip verification.
+            matches = list(User.objects.filter(email__iexact=email, is_active=True)[:2])
+            # Never pick an arbitrary account if emails are duplicated.
+            if len(matches) == 1 and matches[0].has_usable_password():
+                send_password_reset_email(matches[0])  # never raises
+
+    return JsonResponse({"message": PASSWORD_RESET_REQUEST_MESSAGE})
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def password_reset_confirm(request):
+    data, error = _read_json_body(request)
+    if error:
+        return error
+
+    uid = data.get("uid")
+    token = data.get("token")
+    password = data.get("password")
+
+    if (
+        not isinstance(uid, str) or not uid
+        or not isinstance(token, str) or not token
+        or not isinstance(password, str) or not password
+    ):
+        return JsonResponse(
+            {"error": "uid, token and password are required."},
+            status=400,
+        )
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=force_str(urlsafe_base64_decode(uid)), is_active=True)
+    except (TypeError, ValueError, OverflowError, UnicodeDecodeError, User.DoesNotExist):
+        user = None
+
+    if user is None or not default_token_generator.check_token(user, token):
+        return JsonResponse(
+            {"error": INVALID_RESET_LINK_MESSAGE, "code": "invalid_link"},
+            status=400,
+        )
+
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as exc:
+        return JsonResponse(
+            {
+                "error": "Please choose a stronger password.",
+                "errors": {"password": list(exc.messages)},
+            },
+            status=400,
+        )
+
+    user.set_password(password)
+    user.save(update_fields=["password"])
+
+    # Tell the owner it happened (never raises; a failure is only logged, so
+    # the password change itself is never rolled back or reported as failed).
+    send_password_changed_email(user)
+
+    return JsonResponse({"message": "Password updated. You can now log in."})
+
 
 ##############################
 ###### ANALYTICS PAGE ########

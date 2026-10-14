@@ -111,6 +111,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# How long a "forgot password" link stays valid, in seconds (1 hour).
+# Django's default is 3 days, which is longer than most apps want.
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
