@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import './Dashboard.css';
 import VehiclesPage from './VehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
+import SettingsPage from './SettingsPage';
 import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
 import AnalyticsPage from './AnalyticsPage';
@@ -30,7 +31,7 @@ const PAGE_HEADERS = {
     },
     Settings: {
         title: 'Settings',
-        subtitle: 'Review your account details.',
+        subtitle: 'Review your account details and manage your account.',
     },
 };
 
@@ -140,26 +141,13 @@ function AlertList({ items, loading, loadError }) {
     );
 }
 
-function ComingSoonPage({ name }) {
-    return (
-        <div className="toll-section">
-            <div className="section-heading">
-                <h2>Coming soon</h2>
-            </div>
-
-            <p className="page-empty">
-                {name} isn't available yet. We're still working on it.
-            </p>
-        </div>
-    );
-}
-
 export default function Dashboard({
   user,
   onLogout,
   loggingOut,
   logoutError,
   apiBaseUrl = '',
+  onAccountDeleted,
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
 
@@ -272,7 +260,13 @@ export default function Dashboard({
                 );
 
             case 'Settings':
-                return <ComingSoonPage name="Settings" />;
+                return (
+                    <SettingsPage
+                        user={user}
+                        apiBaseUrl={apiBaseUrl}
+                        onAccountDeleted={onAccountDeleted}
+                    />
+                );
 
             default:
                 return (

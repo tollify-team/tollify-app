@@ -1,0 +1,199 @@
+/* Admin-only additions. Everything else comes from Dashboard.css, which
+   AdminDashboard.jsx imports too. All rules are prefixed so nothing here
+   can affect the user or fleet dashboards. */
+
+.admin-stat-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.admin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-section {
+  max-width: 1100px;
+}
+
+.admin-detail .settings-panel {
+  max-width: 760px;
+}
+
+.admin-back {
+  align-self: flex-start;
+  padding: 0;
+}
+
+.admin-badges {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* ---------------- LIST ---------------- */
+
+.admin-search {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.admin-input {
+  width: 100%;
+
+  padding: 0.55rem 0.7rem;
+
+  border: 1px solid var(--fog-200);
+  border-radius: 7px;
+
+  background: white;
+  color: var(--ink-900);
+
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.admin-input:focus-visible {
+  outline: 2px solid var(--sign-green);
+  outline-offset: 2px;
+}
+
+.admin-row {
+  cursor: pointer;
+}
+
+.admin-link {
+  display: block;
+
+  padding: 0;
+  border: none;
+  background: none;
+
+  color: var(--ink-900);
+
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.admin-link:hover {
+  color: var(--sign-green);
+  text-decoration: underline;
+}
+
+.admin-link:focus-visible {
+  outline: 2px solid var(--sign-green);
+  outline-offset: 2px;
+}
+
+.role-admin {
+  background: var(--asphalt-900);
+  color: var(--lane-yellow);
+}
+
+.role-fleet_manager {
+  background: #e3ecf7;
+  color: #234a7a;
+}
+
+.role-individual {
+  background: var(--fog-200);
+  color: var(--ink-600);
+}
+
+.admin-notice {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+
+  border: 1px solid #b9dccd;
+  border-radius: 8px;
+
+  background: #e7f3ee;
+  color: #175a41;
+
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+/* ---------------- DANGER ZONE ---------------- */
+
+.admin-danger {
+  border-color: #f0c9c2;
+}
+
+.admin-danger__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+
+  padding: 1.1rem 1.2rem 1.3rem;
+}
+
+.admin-danger__body p {
+  margin: 0;
+
+  color: var(--ink-600);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.admin-danger__body .admin-input {
+  max-width: 340px;
+}
+
+.admin-danger__warning {
+  color: var(--alert-red) !important;
+}
+
+.admin-confirm-label {
+  color: var(--ink-900);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-danger__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.admin-delete-button {
+  padding: 0.6rem 1rem;
+
+  border: 1px solid var(--alert-red);
+  border-radius: 7px;
+
+  background: var(--alert-red);
+  color: white;
+
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.admin-delete-button:hover:not(:disabled) {
+  background: #c9402b;
+  border-color: #c9402b;
+}
+
+.admin-delete-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-delete-button:focus-visible {
+  outline: 2px solid var(--lane-yellow);
+  outline-offset: 2px;
+}
+
+@media (max-width: 800px) {
+  .admin-stat-grid {
+    grid-template-columns: 1fr;
+  }
+}
