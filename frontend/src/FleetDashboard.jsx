@@ -346,11 +346,10 @@ export default function FleetDashboard({
                     </div>
 
                     <span
-                      className={`fleet-active-badge ${
-                        !vehicle.is_active
+                      className={`fleet-active-badge ${!vehicle.is_active
                           ? 'fleet-active-badge--inactive'
                           : ''
-                      }`}
+                        }`}
                     >
                       {vehicle.is_active
                         ? 'Active'
@@ -499,9 +498,9 @@ export default function FleetDashboard({
                           >
                             {toll.status
                               ? toll.status
-                                  .charAt(0)
-                                  .toUpperCase() +
-                                toll.status.slice(1)
+                                .charAt(0)
+                                .toUpperCase() +
+                              toll.status.slice(1)
                               : 'Unknown'}
                           </span>
                         </td>
@@ -589,7 +588,13 @@ export default function FleetDashboard({
         );
 
       case 'Analytics':
-        return <FleetAnalyticsPage apiBaseUrl={apiBaseUrl} dashboard={fleetAnalytics} />;
+        return (
+          <FleetAnalyticsPage
+            dashboard={fleetAnalytics}
+            tolls={tolls}
+            vehicles={vehicles}
+          />
+        );
 
       case 'Members':
         return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} />;
@@ -605,15 +610,15 @@ export default function FleetDashboard({
   const pageHeader =
     activePage === 'Dashboard'
       ? {
-          eyebrow: 'FLEET OVERVIEW',
-          title: `Welcome back, ${firstName}.`,
-          subtitle:
-            "Here's what's happening across your fleet.",
-        }
+        eyebrow: 'FLEET OVERVIEW',
+        title: `Welcome back, ${firstName}.`,
+        subtitle:
+          "Here's what's happening across your fleet.",
+      }
       : {
-          eyebrow: activePage.toUpperCase(),
-          ...PAGE_HEADERS[activePage],
-        };
+        eyebrow: activePage.toUpperCase(),
+        ...PAGE_HEADERS[activePage],
+      };
 
   return (
     <div className="dashboard-page">
