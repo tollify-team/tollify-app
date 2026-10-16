@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import './Dashboard.css';
 import './FleetDashboard.css';
 
 import VehiclesPage from './VehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
-import FleetMembersPage from './FleetMembersPage.jsx';
+import FleetMembersPage from './FleetMembersPage';
 import FleetAnalyticsPage from './FleetAnalyticsPage';
 
 import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
-import { useFleetMembers } from './useFleetMembers';
+import { useFleetMembers } from './UseFleetMembers';
 import { useFleetAnalytics } from './useFleetAnalytics';
+import { useFleetJoinCode } from './useFleetJoinCode';
 
 const NAV_ITEMS = [
   'Dashboard',
@@ -147,6 +148,7 @@ export default function FleetDashboard({
 
   const fleetMembers = useFleetMembers(apiBaseUrl);
   const fleetAnalytics = useFleetAnalytics(apiBaseUrl);
+  const fleetJoinCode = useFleetJoinCode(apiBaseUrl);
 
   const activeVehicles = vehicles.filter(
     (vehicle) => vehicle.is_active
@@ -590,7 +592,7 @@ export default function FleetDashboard({
         return <FleetAnalyticsPage apiBaseUrl={apiBaseUrl} dashboard={fleetAnalytics} />;
 
       case 'Members':
-        return <FleetMembersPage dashboard={fleetMembers} />;
+        return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} />;
 
       case 'Settings':
         return <ComingSoonPage name="Settings" />;

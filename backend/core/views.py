@@ -19,6 +19,7 @@ from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
+from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.authentication import SessionAuthentication
@@ -547,3 +548,27 @@ class FleetAnalyticsView(APIView):
             "by_member": by_member,
             "by_status": by_status,
         })
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+ 
+from .models import FleetMembership, Vehicle
+ 
+ 
+@never_cache
+@require_GET
+def fleet_info(request):
+    """GET /api/auth/fleet/info/ - the manager's join code + headline counts."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+ 
+    fleet = request.user.owned_fleets.first()
+    if not fleet:
+        return JsonResponse({"error": "Not a fleet manager."}, status=403)
+ 
+    return JsonResponse({
+        "name": fleet.name,
+        "join_code": fleet.join_code,
+        "member_count": FleetMembership.objects.filter(fleet=fleet).count(),
+        "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
+    })

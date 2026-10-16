@@ -4,7 +4,7 @@ from rest_framework.routers import SimpleRouter
 from . import views
 from .account_views import delete_account
 from .admin_views import AdminUserDetailView, AdminUserListView
-from .views import RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView, FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView
+from .views import RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView, FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info
 
 
 router = SimpleRouter()
@@ -31,5 +31,6 @@ urlpatterns = [
     path("admin/users/", AdminUserListView.as_view(), name="admin_user_list"),
     path("admin/users/<int:pk>/", AdminUserDetailView.as_view(), name="admin_user_detail"),
     path("fleet/analytics/", FleetAnalyticsView.as_view(), name="fleet_analytics"),
+    path("auth/fleet/info/", views.fleet_info, name="fleet_info"),
     
 ]

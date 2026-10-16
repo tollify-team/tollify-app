@@ -11,6 +11,53 @@ const VEHICLE_CLASSES = [
 ];
 const CLASS_LABELS = Object.fromEntries(VEHICLE_CLASSES.map((c) => [c.value, c.label]));
 
+function CopyButton({ value }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard API can be unavailable; fail quietly.
+    }
+  }
+
+  return (
+    <button type="button" className="fm-button" onClick={handleCopy}>
+      {copied ? 'Copied!' : 'Copy code'}
+    </button>
+  );
+}
+
+function JoinCodeCard({ joinCode }) {
+  const { info, loading, loadError } = joinCode;
+
+  return (
+    <div className="fleet-section fm-invite-card">
+      <div className="section-heading">
+        <div><p className="section-kicker">GROW YOUR FLEET</p><h2>Join code</h2></div>
+      </div>
+
+      {loading ? (
+        <p className="page-empty">Loading join code&hellip;</p>
+      ) : loadError ? (
+        <p className="page-empty">{loadError}</p>
+      ) : (
+        <div className="fm-join-code-row">
+          <div>
+            <span className="fm-join-code-label">JOIN CODE</span>
+            <strong className="fm-join-code">{info?.join_code}</strong>
+            <p>Share this with drivers so they can join {info?.name} from the sign-up page.</p>
+          </div>
+          <CopyButton value={info?.join_code || ''} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function money(value) {
   return Number(value || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
@@ -207,6 +254,8 @@ function MemberDetail({ memberId, dashboard, onBack }) {
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
 
+  // Used by the "Try again" button, a click handler - setting state
+  // synchronously there is fine.
   function load() {
     setLoading(true);
     setError('');
@@ -217,7 +266,25 @@ function MemberDetail({ memberId, dashboard, onBack }) {
       .finally(() => setLoading(false));
   }
 
-  useEffect(load, [memberId]);
+  // The effect does its own fetch rather than calling load(), so no
+  // setState happens synchronously in the effect body - only inside the
+  // .then/.catch/.finally callbacks, once the fetch resolves.
+  useEffect(() => {
+    let cancelled = false;
+    dashboard
+      .fetchMemberDetail(memberId)
+      .then((d) => {
+        if (cancelled) return;
+        setDetail(d);
+        setError('');
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberId]);
 
   async function handleSaveMember(payload) {
     const updated = await dashboard.updateMember(memberId, payload);
@@ -388,7 +455,7 @@ function MemberDetail({ memberId, dashboard, onBack }) {
   );
 }
 
-export default function FleetMembersPage({ dashboard }) {
+export default function FleetMembersPage({ dashboard, joinCode }) {
   const { members, loading, loadError, reload } = dashboard;
   const [selectedId, setSelectedId] = useState(null);
 
@@ -409,56 +476,40 @@ export default function FleetMembersPage({ dashboard }) {
   }
 
   return (
-    <div className="fleet-section">
-      <div className="section-heading">
-        <div>
-          <p className="section-kicker">FLEET</p>
-          <h2>Members</h2>
+    <>
+      {joinCode && <JoinCodeCard joinCode={joinCode} />}
+
+      <div className="fleet-section">
+        <div className="section-heading">
+          <div>
+            <p className="section-kicker">FLEET</p>
+            <h2>Members</h2>
+          </div>
         </div>
-      </div>
 
       {members.length === 0 ? (
-        <p className="page-empty">
-          No members yet. Share your join code to invite drivers.
-        </p>
+        <p className="page-empty">No members yet. Share your join code to invite drivers.</p>
       ) : (
         <div className="fleet-table-wrap">
           <table className="toll-table fleet-table">
             <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Vehicles</th>
-                <th>Toll total</th>
-              </tr>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>Vehicles</th><th>Toll total</th></tr>
             </thead>
             <tbody>
               {members.map((m) => (
-                <tr
-                  key={m.id}
-                  className="fm-member-row"
-                  onClick={() => setSelectedId(m.id)}
-                >
-                  <td>
-                    <strong>
-                      {m.first_name} {m.last_name}
-                    </strong>
-                  </td>
+                <tr key={m.id} className="fm-member-row" onClick={() => setSelectedId(m.id)}>
+                  <td><strong>{m.first_name} {m.last_name}</strong></td>
                   <td>{m.email}</td>
-                  <td style={{ textTransform: 'capitalize' }}>
-                    {m.role}
-                  </td>
+                  <td style={{ textTransform: 'capitalize' }}>{m.role}</td>
                   <td>{m.vehicle_count}</td>
-                  <td className="toll-amount">
-                    {money(m.toll_total)}
-                  </td>
+                  <td className="toll-amount">{money(m.toll_total)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
