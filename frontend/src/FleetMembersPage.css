@@ -1,0 +1,209 @@
+/* Matches the visual language of your real FleetDashboard.css
+   (fleet-section, fleet-table-wrap, fleet-active-badge, fleet-status
+   are reused directly from there - this file only adds what's new). */
+
+.fm-member-row {
+  cursor: pointer;
+}
+
+.fm-member-row:hover {
+  background: var(--fog-100);
+}
+
+.fm-back-button {
+  padding: 0 !important;
+  margin-bottom: 1rem;
+}
+
+.fm-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.fm-detail-header h2 {
+  margin: 0 0 0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.fm-detail-sub {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 0.85rem;
+}
+
+.fm-subheading {
+  margin: 1.4rem 0 0.7rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.fm-banner {
+  background: rgba(229, 83, 61, 0.1);
+  border: 1px solid rgba(229, 83, 61, 0.3);
+  color: var(--alert-red);
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.fm-edit-card {
+  background: var(--fog-100);
+  border: 1px solid var(--fog-200);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin: 0.6rem 0 1.2rem;
+}
+
+.fm-field-row {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.fm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+  margin-bottom: 0.7rem;
+}
+
+.fm-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fm-field input,
+.fm-field select {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--fog-200);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.fm-field input.has-error,
+.fm-field select.has-error {
+  border-color: var(--alert-red);
+}
+
+.fm-error {
+  color: var(--alert-red);
+  font-size: 0.78rem;
+}
+
+.fm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.fm-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--sign-green);
+}
+
+.fm-form-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+
+.fm-button {
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--fog-200);
+  background: #fff;
+  color: var(--ink-900);
+  cursor: pointer;
+}
+
+.fm-button:hover:not(:disabled) {
+  border-color: var(--sign-green);
+}
+
+.fm-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fm-button--primary {
+  background: var(--sign-green);
+  border-color: var(--sign-green);
+  color: #fff;
+}
+
+.fm-button--primary:hover:not(:disabled) {
+  background: var(--sign-green-light);
+}
+
+.fm-button--danger {
+  background: var(--alert-red);
+  border-color: var(--alert-red);
+  color: #fff;
+}
+
+.fm-button--danger-text {
+  color: var(--alert-red);
+  border-color: transparent;
+  background: transparent;
+}
+
+.fm-button--danger-text:hover:not(:disabled) {
+  background: rgba(229, 83, 61, 0.08);
+}
+
+
+.fm-invite-card {
+  margin-bottom: 1.5rem;
+}
+
+.fm-join-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: var(--asphalt-900);
+  color: #fff;
+  border-radius: 10px;
+  border-left: 4px solid var(--lane-yellow);
+  padding: 1rem 1.2rem;
+}
+
+.fm-join-code-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #939da3;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.fm-join-code {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  letter-spacing: 0.12em;
+}
+
+.fm-join-code-row p {
+  margin: 0;
+  max-width: 420px;
+  color: #cbd1d5;
+  font-size: 0.78rem;
+}

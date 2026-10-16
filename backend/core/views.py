@@ -19,6 +19,7 @@ from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
+from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.authentication import SessionAuthentication
@@ -38,8 +39,21 @@ from .serializers import (
     RegisterSerializer,
     TollTransactionSerializer,
     VehicleSerializer,
+    FleetMemberSerializer,
+    FleetMemberUpdateSerializer,
+    FleetVehicleSerializer
 )
 
+from django.db.models import Count, Sum
+from django.db.models.functions import TruncMonth
+from rest_framework import permissions
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from rest_framework.views import APIView
+ 
+from .models import FleetMembership, TollTransaction, Vehicle
+ 
+ 
 
 class VehicleViewSet(viewsets.ModelViewSet):
     # GET    /api/vehicles/       list your vehicles
@@ -406,3 +420,155 @@ class SpendingAnalyticsView(generics.GenericAPIView):
             for entry in data
         ]
         return Response(results)
+
+class IsFleetManager(permissions.BasePermission):
+    def has_permission(self, request, view):
+        profile = getattr(request.user, 'profile', None)
+        return bool(
+            profile and profile.role == 'fleet_manager' and request.user.owned_fleets.exists()
+        )
+ 
+ 
+def _managed_fleet(request):
+    return request.user.owned_fleets.first()
+ 
+ 
+class FleetMemberViewSet(viewsets.ViewSet):
+ 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated, IsFleetManager]
+ 
+    def list(self, request):
+        fleet = _managed_fleet(request)
+        memberships = (
+            FleetMembership.objects.filter(fleet=fleet)
+            .select_related('user', 'user__profile')
+            .order_by('user__first_name')
+        )
+        return Response(FleetMemberSerializer(memberships, many=True).data)
+ 
+    def retrieve(self, request, pk=None):
+        fleet = _managed_fleet(request)
+        membership = get_object_or_404(
+            FleetMembership.objects.select_related('user', 'user__profile'),
+            fleet=fleet, user__pk=pk,
+        )
+        vehicles = Vehicle.objects.filter(user=membership.user).order_by('id')
+        tolls = (
+            TollTransaction.objects.filter(vehicle__user=membership.user)
+            .select_related('vehicle', 'toll_agency')
+            .order_by('-timestamp')[:100]
+        )
+        return Response({
+            "member": FleetMemberSerializer(membership).data,
+            "vehicles": VehicleSerializer(vehicles, many=True).data,
+            "tolls": TollTransactionSerializer(tolls, many=True).data,
+        })
+ 
+    def partial_update(self, request, pk=None):
+        fleet = _managed_fleet(request)
+        membership = get_object_or_404(
+            FleetMembership.objects.select_related('user', 'user__profile'),
+            fleet=fleet, user__pk=pk,
+        )
+        serializer = FleetMemberUpdateSerializer(membership, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(FleetMemberSerializer(membership).data)
+ 
+    def destroy(self, request, pk=None):
+        fleet = _managed_fleet(request)
+        membership = get_object_or_404(FleetMembership, fleet=fleet, user__pk=pk)
+        if membership.user_id == request.user.id:
+            return Response(
+                {"error": "You can\u2019t remove yourself from the fleet."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        membership.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+ 
+ 
+class FleetVehicleViewSet(viewsets.ModelViewSet):
+
+    http_method_names = ['get', 'patch', 'head', 'options']
+    serializer_class = FleetVehicleSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated, IsFleetManager]
+ 
+    def get_queryset(self):
+        fleet = _managed_fleet(self.request)
+        return (
+            Vehicle.objects.filter(user__fleet_memberships__fleet=fleet)
+            .select_related('user')
+            .order_by('id')
+        )
+class FleetAnalyticsView(APIView):
+ 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated, IsFleetManager]
+ 
+    def get(self, request):
+        fleet = _managed_fleet(request)
+        base = TollTransaction.objects.filter(vehicle__user__fleet_memberships__fleet=fleet)
+ 
+        monthly = [
+            {"month": e["month"].strftime("%Y-%m"), "total": float(e["total"])}
+            for e in (
+                base.annotate(month=TruncMonth('timestamp'))
+                .values('month')
+                .annotate(total=Sum('amount'))
+                .order_by('month')
+            )
+        ]
+ 
+        by_member = [
+            {
+                "user_id": e["vehicle__user__id"],
+                "name": f"{e['vehicle__user__first_name']} {e['vehicle__user__last_name']}".strip(),
+                "total": float(e["total"]),
+                "count": e["count"],
+            }
+            for e in (
+                base.values('vehicle__user__id', 'vehicle__user__first_name', 'vehicle__user__last_name')
+                .annotate(total=Sum('amount'), count=Count('id'))
+                .order_by('-total')
+            )
+        ]
+ 
+        by_status = {
+            e['status']: {"total": float(e['total']), "count": e['count']}
+            for e in base.values('status').annotate(total=Sum('amount'), count=Count('id'))
+        }
+ 
+        return Response({
+            "total_spend": float(base.aggregate(total=Sum('amount'))['total'] or 0),
+            "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
+            "member_count": FleetMembership.objects.filter(fleet=fleet).count(),
+            "monthly": monthly,
+            "by_member": by_member,
+            "by_status": by_status,
+        })
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+ 
+from .models import FleetMembership, Vehicle
+ 
+ 
+@never_cache
+@require_GET
+def fleet_info(request):
+    """GET /api/auth/fleet/info/ - the manager's join code + headline counts."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+ 
+    fleet = request.user.owned_fleets.first()
+    if not fleet:
+        return JsonResponse({"error": "Not a fleet manager."}, status=403)
+ 
+    return JsonResponse({
+        "name": fleet.name,
+        "join_code": fleet.join_code,
+        "member_count": FleetMembership.objects.filter(fleet=fleet).count(),
+        "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
+    })

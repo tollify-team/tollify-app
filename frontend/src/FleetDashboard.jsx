@@ -4,11 +4,14 @@ import './FleetDashboard.css';
 
 import VehiclesPage from './VehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
-import AnalyticsPage from './AnalyticsPage';
+import FleetMembersPage from './FleetMembersPage';
+import FleetAnalyticsPage from './FleetAnalyticsPage';
 
 import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
-import { useAnalytics } from './useAnalytics';
+import { useFleetMembers } from './UseFleetMembers';
+import { useFleetAnalytics } from './useFleetAnalytics';
+import { useFleetJoinCode } from './useFleetJoinCode';
 
 const NAV_ITEMS = [
   'Dashboard',
@@ -16,6 +19,7 @@ const NAV_ITEMS = [
   'Toll History',
   'Alerts',
   'Analytics',
+  'Members',
 ];
 
 const PAGE_HEADERS = {
@@ -34,6 +38,10 @@ const PAGE_HEADERS = {
   Analytics: {
     title: 'Fleet analytics',
     subtitle: 'See how toll spending trends across your fleet.',
+  },
+  Members: {
+    title: 'Fleet members',
+    subtitle: 'View, edit, and manage the drivers in your fleet.',
   },
   Settings: {
     title: 'Settings',
@@ -138,12 +146,9 @@ export default function FleetDashboard({
     reload: reloadTolls,
   } = useTolls(apiBaseUrl);
 
-  const {
-    spending,
-    loading: analyticsLoading,
-    loadError: analyticsError,
-    reload: reloadAnalytics,
-  } = useAnalytics(apiBaseUrl);
+  const fleetMembers = useFleetMembers(apiBaseUrl);
+  const fleetAnalytics = useFleetAnalytics(apiBaseUrl);
+  const fleetJoinCode = useFleetJoinCode(apiBaseUrl);
 
   const activeVehicles = vehicles.filter(
     (vehicle) => vehicle.is_active
@@ -584,14 +589,10 @@ export default function FleetDashboard({
         );
 
       case 'Analytics':
-        return (
-          <AnalyticsPage
-            spending={spending}
-            loading={analyticsLoading}
-            loadError={analyticsError}
-            onReload={reloadAnalytics}
-          />
-        );
+        return <FleetAnalyticsPage apiBaseUrl={apiBaseUrl} dashboard={fleetAnalytics} />;
+
+      case 'Members':
+        return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} />;
 
       case 'Settings':
         return <ComingSoonPage name="Settings" />;

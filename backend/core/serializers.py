@@ -5,6 +5,9 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from .models import FleetMembership, FleetOrganization, Notification, Profile, TollTransaction, Vehicle
+from django.db.models import Sum
+
+ 
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -169,3 +172,60 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = ['id', 'type', 'message', 'is_read', 'created_at']
         read_only_fields = ['id', 'created_at']
+
+class FleetVehicleSerializer(VehicleSerializer):  # VehicleSerializer: your existing one
+    owner_name = serializers.SerializerMethodField()
+    owner_email = serializers.SerializerMethodField()
+ 
+    class Meta(VehicleSerializer.Meta):
+        fields = VehicleSerializer.Meta.fields + ['owner_name', 'owner_email']
+ 
+    def get_owner_name(self, obj):
+        full = f'{obj.user.first_name} {obj.user.last_name}'.strip()
+        return full or obj.user.get_username()
+ 
+    def get_owner_email(self, obj):
+        return obj.user.email
+
+class FleetMemberUpdateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(required=False, allow_blank=True)
+    last_name = serializers.CharField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True)
+ 
+    def update(self, instance, validated_data):
+        user = instance.user
+        if 'first_name' in validated_data:
+            user.first_name = validated_data['first_name']
+        if 'last_name' in validated_data:
+            user.last_name = validated_data['last_name']
+        user.save()
+ 
+        if 'phone' in validated_data:
+            profile, _ = Profile.objects.get_or_create(user=user)
+            profile.phone = validated_data['phone']
+            profile.save()
+ 
+        return instance
+
+class FleetMemberSerializer(serializers.Serializer):
+    id = serializers.IntegerField(source='user.id')
+    first_name = serializers.CharField(source='user.first_name')
+    last_name = serializers.CharField(source='user.last_name')
+    email = serializers.EmailField(source='user.email')
+    phone = serializers.SerializerMethodField()
+    role = serializers.CharField()
+    vehicle_count = serializers.SerializerMethodField()
+    toll_total = serializers.SerializerMethodField()
+ 
+    def get_phone(self, obj):
+        profile = getattr(obj.user, 'profile', None)
+        return profile.phone if profile else ''
+ 
+    def get_vehicle_count(self, obj):
+        return obj.user.vehicles.count()
+ 
+    def get_toll_total(self, obj):
+        total = TollTransaction.objects.filter(vehicle__user=obj.user).aggregate(
+            total=Sum('amount')
+        )['total']
+        return float(total or 0)
