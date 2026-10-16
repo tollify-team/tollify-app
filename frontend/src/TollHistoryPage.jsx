@@ -5,6 +5,9 @@ export default function TollHistoryPage({
   loading,
   loadError,
   onReload,
+  onSync,
+  syncing,
+  syncError,
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [vehicleFilter, setVehicleFilter] = useState('all');
@@ -61,8 +64,20 @@ export default function TollHistoryPage({
       </div>
     );
   }
-  return (
+    return (
     <div className="toll-section toll-history-page">
+      <div className="toll-sync-bar">
+        <button
+          type="button"
+          className="text-button"
+          onClick={onSync}
+          disabled={syncing}
+        >
+          {syncing ? 'Syncing\u2026' : 'Sync tolls'}
+        </button>
+        {syncError && <span className="toll-sync-error">{syncError}</span>}
+      </div>
+
       <div className="toll-history-controls">
         <div>
           <span className="filter-label">STATUS</span>
