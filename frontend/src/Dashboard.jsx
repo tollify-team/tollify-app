@@ -168,6 +168,9 @@ export default function Dashboard({
         loading: tollsLoading,
         loadError: tollsError,
         reload: reloadTolls,
+        syncTolls,
+        syncing,
+        syncError,
     } = useTolls(apiBaseUrl);
 
     const {
@@ -226,7 +229,6 @@ export default function Dashboard({
                         onToggleActive={toggleActive}
                     />
                 );
-
             case 'Toll History':
                 return (
                     <TollHistoryPage
@@ -235,6 +237,9 @@ export default function Dashboard({
                         loading={tollsLoading}
                         loadError={tollsError}
                         onReload={reloadTolls}
+                        onSync={syncTolls}
+                        syncing={syncing}
+                        syncError={syncError}
                     />
                 );
             case 'Analytics':

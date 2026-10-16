@@ -63,6 +63,7 @@ class TollTransaction(models.Model):
         ('pending', 'Pending'),
     ]
 
+    external_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name='transactions')
     toll_agency = models.ForeignKey(TollAgency, on_delete=models.CASCADE, related_name='transactions')
     location = models.CharField(max_length=150)
