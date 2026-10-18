@@ -1,7 +1,10 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-import secrets 
+
+from .payment_rules import payment_window_days
+import secrets
+from datetime import timedelta
 
 
 
@@ -69,7 +72,16 @@ class TollTransaction(models.Model):
     location = models.CharField(max_length=150)
     amount = models.DecimalField(max_digits=8, decimal_places=2)
     timestamp = models.DateTimeField()
+    due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+
+    def save(self, *args, **kwargs):
+        # Real-world deadline: toll date + the paying window of this agency
+        # (see payment_rules.py). Runs for every code path that saves a toll.
+        if self.due_date is None and self.timestamp:
+            agency_name = self.toll_agency.name if self.toll_agency_id else None
+            self.due_date = self.timestamp.date() + timedelta(days=payment_window_days(agency_name))
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.vehicle} - {self.amount} ({self.status})'
@@ -79,6 +91,7 @@ class Notification(models.Model):
     TYPE_CHOICES = [
         ('new_toll', 'New toll detected'),
         ('payment_due', 'Payment due'),
+        ('payment_overdue', 'Payment overdue'),
         ('payment_confirmed', 'Payment confirmed'),
     ]
 
