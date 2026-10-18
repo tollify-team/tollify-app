@@ -39,6 +39,35 @@ export default function TollHistoryPage({
     };
   }
 
+  // How much time is left to pay a toll that is still owed.
+  function describeDue(toll) {
+    if (!toll.due_date || toll.status === 'paid') return null;
+
+    // 'YYYY-MM-DD' from the API: parse as a local date so it never shifts a day.
+    const [y, m, d] = toll.due_date.split('-').map(Number);
+    const due = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = Math.round((due - today) / 86400000);
+
+    const label = due.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+    if (days < 0) {
+      const n = -days;
+      return { label, note: `Overdue by ${n} day${n === 1 ? '' : 's'}`, tone: 'due-overdue' };
+    }
+    if (days === 0) return { label, note: 'Due today', tone: 'due-soon' };
+    return {
+      label,
+      note: `${days} day${days === 1 ? '' : 's'} left`,
+      tone: days <= 3 ? 'due-soon' : '',
+    };
+  }
+
   function formatStatus(status) {
     if (!status) return '';
 
@@ -124,6 +153,7 @@ export default function TollHistoryPage({
                 <th>Location</th>
                 <th>Vehicle</th>
                 <th>Amount</th>
+                <th>Due</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -131,6 +161,7 @@ export default function TollHistoryPage({
               {filteredTolls.map((toll) => {
                 const formatted = formatDate(toll.timestamp);
                 const status = formatStatus(toll.status);
+                const due = describeDue(toll);
                 return (
                   <tr key={toll.id}>
                     <td>
@@ -148,6 +179,17 @@ export default function TollHistoryPage({
 
                     <td className="toll-amount">
                       ${Number(toll.amount).toFixed(2)}
+                    </td>
+
+                    <td className={due ? due.tone : ''}>
+                      {due ? (
+                        <>
+                          <strong>{due.label}</strong>
+                          <span>{due.note}</span>
+                        </>
+                      ) : (
+                        <span>{toll.status === 'paid' ? 'Paid' : '—'}</span>
+                      )}
                     </td>
 
                     <td>

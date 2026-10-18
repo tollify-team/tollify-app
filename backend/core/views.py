@@ -2,6 +2,7 @@ import hashlib
 import json
 
 from .mock_toll_api import generate_mock_events
+from .notifications import notify_new_tolls
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
@@ -97,6 +98,7 @@ class SyncTollsView(APIView):
     def post(self, request):
         vehicles = Vehicle.objects.filter(user=request.user)
         created_count = 0
+        new_tolls = []
 
         for vehicle in vehicles:
             events = generate_mock_events(vehicle.license_plate, vehicle.state)
@@ -107,7 +109,7 @@ class SyncTollsView(APIView):
                     state=event["agency_state"],
                 )
 
-                _, created = TollTransaction.objects.get_or_create(
+                toll, created = TollTransaction.objects.get_or_create(
                     external_id=event["external_id"],
                     defaults={
                         "vehicle": vehicle,
@@ -120,6 +122,10 @@ class SyncTollsView(APIView):
                 )
                 if created:
                     created_count += 1
+                    new_tolls.append(toll)
+
+        # In-app alert + one email for tolls that just showed up.
+        notify_new_tolls(request.user, new_tolls)
 
         return Response({"new_tolls": created_count})
 

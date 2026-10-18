@@ -28,11 +28,19 @@ async function getCsrfToken(apiBaseUrl) {
   return data.csrfToken;
 }
 
+const NOTIFICATION_TITLES = {
+  payment_due: 'Payment due soon',
+  payment_overdue: 'Payment overdue',
+  payment_confirmed: 'Payment confirmed',
+  new_toll: 'New toll detected',
+};
+
 function formatNotification(n) {
+  const isWarning = n.type === 'payment_due' || n.type === 'payment_overdue';
   return {
     id: n.id,
-    type: n.type === 'payment_due' ? 'warning' : 'new',
-    title: n.type === 'payment_due' ? 'Payment due soon' : 'New toll detected',
+    type: isWarning ? 'warning' : 'new',
+    title: NOTIFICATION_TITLES[n.type] || 'New toll detected',
     message: n.message,
   };
 }
