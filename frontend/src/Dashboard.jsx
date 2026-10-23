@@ -7,6 +7,7 @@ import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
 import AnalyticsPage from './AnalyticsPage';
 import { useAnalytics } from './useAnalytics';
+import PaymentRedirectPage from './PaymentRedirectPage';
 
 const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics'];
 
@@ -32,6 +33,10 @@ const PAGE_HEADERS = {
     Settings: {
         title: 'Settings',
         subtitle: 'Review your account details and manage your account.',
+    },
+    'Pay Toll': {
+        title: 'Pay toll',
+        subtitle: 'Finish paying on the agency\'s website, then confirm here.',
     },
 };
 
@@ -150,7 +155,7 @@ export default function Dashboard({
     onAccountDeleted,
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
-
+    const [payingTollId, setPayingTollId] = useState(null);
     const {
         vehicles,
         loading: vehiclesLoading,
@@ -171,6 +176,7 @@ export default function Dashboard({
         syncTolls,
         syncing,
         syncError,
+        markPaid,
     } = useTolls(apiBaseUrl);
 
     const {
@@ -240,6 +246,18 @@ export default function Dashboard({
                         onSync={syncTolls}
                         syncing={syncing}
                         syncError={syncError}
+                        onPay={(id) => {
+                            setPayingTollId(id);
+                            setActivePage('Pay Toll');
+                        }}
+                    />
+                );
+            case 'Pay Toll':
+                return (
+                    <PaymentRedirectPage
+                        toll={tolls.find((t) => t.id === payingTollId)}
+                        onMarkPaid={markPaid}
+                        onBack={() => setActivePage('Toll History')}
                     />
                 );
             case 'Analytics':

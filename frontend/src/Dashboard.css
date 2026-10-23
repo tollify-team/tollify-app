@@ -998,3 +998,61 @@
   color: var(--alert-red);
   font-size: 0.78rem;
 }
+
+/* ---------------- PAYMENT REDIRECT ---------------- */
+
+.pay-page {
+  max-width: 760px;
+}
+
+.pay-steps {
+  margin: 0;
+  padding: 1.2rem 1.2rem 1.2rem 2.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  font-size: 0.85rem;
+}
+
+.pay-steps li p {
+  margin: 0.25rem 0 0.7rem;
+  color: var(--ink-600);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.pay-actions {
+  padding: 0 1.2rem 1.2rem;
+}
+
+.pay-button,
+.pay-link {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--sign-green);
+  border-radius: 7px;
+  background: var(--sign-green);
+  color: white;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pay-button:hover:not(:disabled),
+.pay-link:hover {
+  background: var(--sign-green-light);
+  border-color: var(--sign-green-light);
+}
+
+.pay-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pay-error {
+  margin: 0.5rem 0 0;
+  color: var(--alert-red);
+  font-size: 0.78rem;
+}
