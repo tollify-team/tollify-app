@@ -31,13 +31,13 @@ function CopyButton({ value }) {
   );
 }
 
-function JoinCodeCard({ joinCode }) {
+function JoinCodeCard({ joinCode, invites }) {
   const { info, loading, loadError } = joinCode;
 
   return (
     <div className="fleet-section fm-invite-card">
       <div className="section-heading">
-        <div><p className="section-kicker">GROW YOUR FLEET</p><h2>Join code</h2></div>
+        <div><p className="section-kicker">GROW YOUR FLEET</p><h2>Add drivers</h2></div>
       </div>
 
       {loading ? (
@@ -53,6 +53,118 @@ function JoinCodeCard({ joinCode }) {
           </div>
           <CopyButton value={info?.join_code || ''} />
         </div>
+      )}
+
+      {invites && (
+        <div className="fm-invite-section">
+          <InviteForm invites={invites} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InviteForm({ invites }) {
+  const { sendInvites } = invites;
+  const [open, setOpen] = useState(false);
+  const [emails, setEmails] = useState(['']);
+  const [sending, setSending] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [results, setResults] = useState(null);
+
+  function updateEmail(i, value) {
+    setEmails((list) => list.map((e, idx) => (idx === i ? value : e)));
+  }
+
+  function addRow() {
+    setEmails((list) => [...list, '']);
+  }
+
+  function removeRow(i) {
+    setEmails((list) => list.filter((_, idx) => idx !== i));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const cleaned = emails.map((em) => em.trim()).filter(Boolean);
+    if (cleaned.length === 0 || sending) return;
+
+    setSending(true);
+    setFormError('');
+    setResults(null);
+    try {
+      const res = await sendInvites(cleaned);
+      setResults(res);
+      if (res.every((r) => r.status === 'sent')) {
+        setEmails(['']);
+      }
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="fm-button fm-button--primary" onClick={() => setOpen(true)}>
+        Invite by email
+      </button>
+    );
+  }
+
+  return (
+    <div className="fm-edit-card fm-invite-form-card">
+      <h4 className="fm-subheading">Invite by email</h4>
+      {formError && <div className="fm-banner" role="alert">{formError}</div>}
+
+      <form onSubmit={handleSubmit}>
+        {emails.map((email, i) => (
+          <div className="fm-invite-email-row" key={i}>
+            <input
+              type="email"
+              placeholder="driver@example.com"
+              value={email}
+              onChange={(e) => updateEmail(i, e.target.value)}
+            />
+            {emails.length > 1 && (
+              <button type="button" className="text-button" onClick={() => removeRow(i)}>
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+
+        <div className="fm-form-actions">
+          <button type="button" className="fm-button" onClick={addRow}>
+            + Add another
+          </button>
+          <button type="submit" className="fm-button fm-button--primary" disabled={sending}>
+            {sending ? 'Sending\u2026' : 'Send invites'}
+          </button>
+          <button
+            type="button"
+            className="fm-button"
+            onClick={() => {
+              setOpen(false);
+              setResults(null);
+              setFormError('');
+            }}
+            disabled={sending}
+          >
+            Close
+          </button>
+        </div>
+      </form>
+
+      {results && (
+        <ul className="fm-invite-results">
+          {results.map((r) => (
+            <li key={r.email} className={r.status === 'sent' ? 'is-sent' : 'is-error'}>
+              <strong>{r.email}</strong> &mdash; {r.message}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -455,7 +567,7 @@ function MemberDetail({ memberId, dashboard, onBack }) {
   );
 }
 
-export default function FleetMembersPage({ dashboard, joinCode }) {
+export default function FleetMembersPage({ dashboard, joinCode, invites }) {
   const { members, loading, loadError, reload } = dashboard;
   const [selectedId, setSelectedId] = useState(null);
 
@@ -477,7 +589,7 @@ export default function FleetMembersPage({ dashboard, joinCode }) {
 
   return (
     <>
-      {joinCode && <JoinCodeCard joinCode={joinCode} />}
+      {joinCode && <JoinCodeCard joinCode={joinCode} invites={invites} />}
 
       <div className="fleet-section">
         <div className="section-heading">

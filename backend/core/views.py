@@ -615,3 +615,64 @@ def fleet_info(request):
         "member_count": FleetMembership.objects.filter(fleet=fleet).count(),
         "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
     })
+
+from django.contrib.auth import get_user_model
+from rest_framework import permissions, status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from rest_framework.views import APIView
+ 
+from .emails import send_fleet_invite_email
+from .models import FleetMembership
+from .serializers import FleetInviteCreateSerializer
+ 
+ 
+class FleetInviteView(APIView):
+ 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated, IsFleetManager]
+ 
+    def post(self, request):
+        fleet = _managed_fleet(request)
+        serializer = FleetInviteCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        emails = serializer.validated_data['emails']
+ 
+        User = get_user_model()
+        results = []
+ 
+        for email in emails:
+            if FleetMembership.objects.filter(fleet=fleet, user__email__iexact=email).exists():
+                results.append({"email": email, "status": "error", "message": "Already in your fleet."})
+                continue
+ 
+            existing_user = User.objects.filter(email__iexact=email).first()
+            if existing_user and (
+                FleetMembership.objects.filter(user=existing_user).exists()
+                or existing_user.owned_fleets.exists()
+            ):
+                results.append({
+                    "email": email,
+                    "status": "error",
+                    "message": "This email is already associated with a fleet.",
+                })
+                continue
+ 
+            send_fleet_invite_email(fleet, email)  # never raises; failures are logged
+            results.append({"email": email, "status": "sent", "message": "Invite sent."})
+ 
+        return Response(results, status=status.HTTP_200_OK)
+
+class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
+ 
+    serializer_class = TollTransactionSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated, IsFleetManager]
+ 
+    def get_queryset(self):
+        fleet = _managed_fleet(self.request)
+        return (
+            TollTransaction.objects.filter(vehicle__user__fleet_memberships__fleet=fleet)
+            .select_related('vehicle', 'toll_agency')
+            .order_by('-timestamp')
+        )

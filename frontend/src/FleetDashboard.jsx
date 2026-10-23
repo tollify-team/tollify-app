@@ -2,16 +2,18 @@ import React, { useMemo, useState } from 'react';
 import './Dashboard.css';
 import './FleetDashboard.css';
 
-import VehiclesPage from './VehiclesPage';
+import FleetVehiclesPage from './FleetVehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
 import FleetMembersPage from './FleetMembersPage';
 import FleetAnalyticsPage from './FleetAnalyticsPage';
 
-import { useVehicles } from './useVehicles';
 import { useTolls } from './useTolls';
-import { useFleetMembers } from './UseFleetMembers';
+import { useFleetVehicles } from './useFleetVehicles.js';
+import { useFleetTolls } from './useFleetTolls';
+import { useFleetMembers } from './useFleetMembers';
 import { useFleetAnalytics } from './useFleetAnalytics';
 import { useFleetJoinCode } from './useFleetJoinCode';
+import { useFleetInvites } from './useFleetInvites';
 
 const NAV_ITEMS = [
   'Dashboard',
@@ -132,23 +134,31 @@ export default function FleetDashboard({
     loading: vehiclesLoading,
     loadError: vehiclesError,
     reload: reloadVehicles,
-    addVehicle,
     updateVehicle,
-    deleteVehicle,
-    toggleActive,
-  } = useVehicles(apiBaseUrl);
+  } = useFleetVehicles(apiBaseUrl);
 
+  // Fleet-wide tolls - powers the overview stats below AND the Toll
+  // History tab, since both already read from this same `tolls` variable.
   const {
     tolls,
-    alerts,
     loading: tollsLoading,
     loadError: tollsError,
     reload: reloadTolls,
+  } = useFleetTolls(apiBaseUrl);
+
+  // Alerts stay on the existing personal-scoped hook (unchanged scope -
+  // not part of this request, and useTolls.js's internals aren't
+  // available here to safely widen).
+  const {
+    alerts,
+    loading: alertsLoading,
+    loadError: alertsError,
   } = useTolls(apiBaseUrl);
 
   const fleetMembers = useFleetMembers(apiBaseUrl);
   const fleetAnalytics = useFleetAnalytics(apiBaseUrl);
   const fleetJoinCode = useFleetJoinCode(apiBaseUrl);
+  const fleetInvites = useFleetInvites(apiBaseUrl);
 
   const activeVehicles = vehicles.filter(
     (vehicle) => vehicle.is_active
@@ -346,10 +356,11 @@ export default function FleetDashboard({
                     </div>
 
                     <span
-                      className={`fleet-active-badge ${!vehicle.is_active
+                      className={`fleet-active-badge ${
+                        !vehicle.is_active
                           ? 'fleet-active-badge--inactive'
                           : ''
-                        }`}
+                      }`}
                     >
                       {vehicle.is_active
                         ? 'Active'
@@ -498,9 +509,9 @@ export default function FleetDashboard({
                           >
                             {toll.status
                               ? toll.status
-                                .charAt(0)
-                                .toUpperCase() +
-                              toll.status.slice(1)
+                                  .charAt(0)
+                                  .toUpperCase() +
+                                toll.status.slice(1)
                               : 'Unknown'}
                           </span>
                         </td>
@@ -524,8 +535,8 @@ export default function FleetDashboard({
 
             <AlertList
               items={recentAlerts}
-              loading={tollsLoading}
-              loadError={tollsError}
+              loading={alertsLoading}
+              loadError={alertsError}
             />
 
             <button
@@ -544,15 +555,12 @@ export default function FleetDashboard({
     switch (activePage) {
       case 'My Vehicles':
         return (
-          <VehiclesPage
+          <FleetVehiclesPage
             vehicles={vehicles}
             loading={vehiclesLoading}
             loadError={vehiclesError}
             onReload={reloadVehicles}
-            onAdd={addVehicle}
             onUpdate={updateVehicle}
-            onDelete={deleteVehicle}
-            onToggleActive={toggleActive}
           />
         );
 
@@ -581,23 +589,17 @@ export default function FleetDashboard({
 
             <AlertList
               items={alerts}
-              loading={tollsLoading}
-              loadError={tollsError}
+              loading={alertsLoading}
+              loadError={alertsError}
             />
           </aside>
         );
 
       case 'Analytics':
-        return (
-          <FleetAnalyticsPage
-            dashboard={fleetAnalytics}
-            tolls={tolls}
-            vehicles={vehicles}
-          />
-        );
+        return <FleetAnalyticsPage apiBaseUrl={apiBaseUrl} dashboard={fleetAnalytics} />;
 
       case 'Members':
-        return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} />;
+        return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} invites={fleetInvites} />;
 
       case 'Settings':
         return <ComingSoonPage name="Settings" />;
@@ -610,15 +612,15 @@ export default function FleetDashboard({
   const pageHeader =
     activePage === 'Dashboard'
       ? {
-        eyebrow: 'FLEET OVERVIEW',
-        title: `Welcome back, ${firstName}.`,
-        subtitle:
-          "Here's what's happening across your fleet.",
-      }
+          eyebrow: 'FLEET OVERVIEW',
+          title: `Welcome back, ${firstName}.`,
+          subtitle:
+            "Here's what's happening across your fleet.",
+        }
       : {
-        eyebrow: activePage.toUpperCase(),
-        ...PAGE_HEADERS[activePage],
-      };
+          eyebrow: activePage.toUpperCase(),
+          ...PAGE_HEADERS[activePage],
+        };
 
   return (
     <div className="dashboard-page">
