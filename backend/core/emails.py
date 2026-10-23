@@ -210,3 +210,15 @@ def send_payment_reminder_email(user, due_soon, overdue, today):
         f"Pay now: {settings.FRONTEND_URL}\n\n"
         "— Tollify\n",
     )
+
+def send_fleet_invite_email(fleet, to):
+    link = f"{settings.FRONTEND_URL}/?join_code={fleet.join_code}"
+    return send_email(
+        to,
+        f"You're invited to join {fleet.name} on Tollify",
+        f"Hi there,\n\n"
+        f"You've been invited to join {fleet.name} on Tollify.\n\n"
+        f"Use join code {fleet.join_code} when you sign up, or just open "
+        f"this link:\n\n{link}\n\n"
+        "— Tollify",
+    )

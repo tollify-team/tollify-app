@@ -5,7 +5,8 @@ from . import views
 from .account_views import delete_account
 from .admin_views import AdminUserDetailView, AdminUserListView
 from .views import (RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView,
-                    FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,)
+                    FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,
+                    FleetTollViewSet, FleetInviteView,)
 
 router = SimpleRouter()
 router.register('vehicles', VehicleViewSet, basename='vehicle')
@@ -13,6 +14,7 @@ router.register('tolls', TollTransactionViewSet, basename='toll')
 router.register('notifications', NotificationViewSet, basename='notification')
 router.register('fleet/members', FleetMemberViewSet, basename='fleet-member')
 router.register('fleet/vehicles', FleetVehicleViewSet, basename='fleet-vehicle')
+router.register('fleet/tolls', FleetTollViewSet, basename='fleet-toll')
 
 
 urlpatterns = [
@@ -35,5 +37,6 @@ urlpatterns = [
     path("admin/users/<int:pk>/", AdminUserDetailView.as_view(), name="admin_user_detail"),
     path("fleet/analytics/", FleetAnalyticsView.as_view(), name="fleet_analytics"),
     path("auth/fleet/info/", views.fleet_info, name="fleet_info"),
+    path("fleet/invites/", FleetInviteView.as_view(), name="fleet_invites"),
 
 ]

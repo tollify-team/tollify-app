@@ -229,3 +229,20 @@ class FleetMemberSerializer(serializers.Serializer):
             total=Sum('amount')
         )['total']
         return float(total or 0)
+
+class FleetInviteCreateSerializer(serializers.Serializer):
+    emails = serializers.ListField(
+        child=serializers.EmailField(), allow_empty=False, max_length=25
+    )
+ 
+    def validate_emails(self, value):
+        seen = set()
+        cleaned = []
+        for email in value:
+            email = email.strip().lower()
+            if email and email not in seen:
+                seen.add(email)
+                cleaned.append(email)
+        if not cleaned:
+            raise serializers.ValidationError('Enter at least one email.')
+        return cleaned
