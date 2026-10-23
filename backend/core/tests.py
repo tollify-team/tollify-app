@@ -166,7 +166,7 @@ class NewTollAlertTests(BaseTollTestCase):
 
     def sync(self, events):
         self.client.force_login(self.user)
-        with patch('core.views.generate_mock_events', return_value=events):
+        with patch('core.toll_sync.generate_mock_events', return_value=events):
             return self.client.post(self.URL)
 
     def test_new_recent_toll_creates_alert_and_email(self):

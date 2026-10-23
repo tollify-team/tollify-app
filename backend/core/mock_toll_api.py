@@ -39,15 +39,16 @@ def generate_mock_events(license_plate, state):
             "status": rng.choice(["paid", "unpaid", "pending"]),
         })
 
-    fresh_seed = random.randint(0, 10**9)
-    agency_name, agency_state = random.choice(MOCK_AGENCIES)
+    fresh_day = timezone.localdate().isoformat()
+    fresh_rng = random.Random(f"{seed}:{fresh_day}")
+    agency_name, agency_state = fresh_rng.choice(MOCK_AGENCIES)
     events.append({
-        "external_id": f"MOCK-{seed}-fresh-{fresh_seed}",
+        "external_id": f"MOCK-{seed}-fresh-{fresh_day}",
         "license_plate": license_plate,
         "agency_name": agency_name,
         "agency_state": agency_state,
-        "location": random.choice(MOCK_LOCATIONS),
-        "amount": round(random.uniform(2.5, 8.5), 2),
+        "location": fresh_rng.choice(MOCK_LOCATIONS),
+        "amount": round(fresh_rng.uniform(2.5, 8.5), 2),
         "timestamp": now,
         "status": "pending",
     })
