@@ -148,3 +148,65 @@ def send_admin_access_email(user):
         "If you weren't expecting this, contact the Tollify team right away.\n\n"
         "— Tollify",
     )
+
+
+# ---------------------------------------------------------------------------
+# Toll alerts
+# ---------------------------------------------------------------------------
+
+def _toll_line(toll):
+    due = f", due {toll.due_date:%b %d, %Y}" if toll.due_date else ""
+    return (
+        f"  - {toll.timestamp:%b %d}: ${toll.amount} at {toll.location} "
+        f"({toll.toll_agency.name}), plate {toll.vehicle.license_plate}{due}"
+    )
+
+
+def send_new_toll_email(user, tolls):
+    """One email for the tolls that were just detected on the user's vehicles."""
+    count = len(tolls)
+    plural = "toll" if count == 1 else "tolls"
+    lines = "\n".join(_toll_line(t) for t in tolls)
+    return send_email(
+        user.email,
+        f"Tollify: {count} new {plural} detected",
+        f"Hi {user.first_name or 'there'},\n\n"
+        f"We detected {count} new {plural} on your vehicles:\n\n{lines}\n\n"
+        "Check the details and pay before the due date to avoid extra fees:\n"
+        f"{settings.FRONTEND_URL}\n\n"
+        "— Tollify",
+    )
+
+
+def send_payment_reminder_email(user, due_soon, overdue, today):
+    """One digest email: tolls that are overdue and tolls due very soon."""
+    parts, subject_bits = [], []
+
+    if overdue:
+        subject_bits.append(f"{len(overdue)} overdue")
+        lines = "\n".join(
+            f"{_toll_line(t)}  ({(today - t.due_date).days} days overdue)" for t in overdue
+        )
+        parts.append(
+            "OVERDUE - pay these as soon as possible, agencies add fees after the due date:\n"
+            f"{lines}"
+        )
+
+    if due_soon:
+        subject_bits.append(f"{len(due_soon)} due soon")
+        def when(t):
+            days = (t.due_date - today).days
+            return "due today" if days == 0 else f"{days} day{'s' if days != 1 else ''} left"
+        lines = "\n".join(f"{_toll_line(t)}  ({when(t)})" for t in due_soon)
+        parts.append(f"DUE SOON:\n{lines}")
+
+    total = sum(t.amount for t in list(due_soon) + list(overdue))
+    return send_email(
+        user.email,
+        "Tollify payment reminder: " + ", ".join(subject_bits),
+        f"Hi {user.first_name or 'there'},\n\n"
+        + "\n\n".join(parts)
+        + f"\n\nTotal to pay: ${total:.2f}\n\n"
+        f"Pay now: {settings.FRONTEND_URL}\n\n"
+        "— Tollify\n",
+    )

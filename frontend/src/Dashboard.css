@@ -986,3 +986,15 @@
   color: var(--ink-600);
   font-size: 0.68rem;
 }
+
+.toll-sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.2rem 0;
+}
+
+.toll-sync-error {
+  color: var(--alert-red);
+  font-size: 0.78rem;
+}

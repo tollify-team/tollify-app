@@ -17,25 +17,41 @@ async function fetchJson(apiBaseUrl, path) {
   return response.json();
 }
 
+async function getCsrfToken(apiBaseUrl) {
+  const response = await fetch(`${apiBaseUrl}/api/auth/csrf/`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Could not initialize the request.');
+  const data = await response.json();
+  if (!data.csrfToken) throw new Error('Missing CSRF token.');
+  return data.csrfToken;
+}
+
+const NOTIFICATION_TITLES = {
+  payment_due: 'Payment due soon',
+  payment_overdue: 'Payment overdue',
+  payment_confirmed: 'Payment confirmed',
+  new_toll: 'New toll detected',
+};
+
 function formatNotification(n) {
+  const isWarning = n.type === 'payment_due' || n.type === 'payment_overdue';
   return {
     id: n.id,
-    type: n.type === 'payment_due' ? 'warning' : 'new',
-    title: n.type === 'payment_due' ? 'Payment due soon' : 'New toll detected',
+    type: isWarning ? 'warning' : 'new',
+    title: NOTIFICATION_TITLES[n.type] || 'New toll detected',
     message: n.message,
   };
 }
 
 export function useTolls(apiBaseUrl = '') {
-  // tolls stay in their raw backend shape (timestamp, agency_name,
-  // vehicle_plate, lowercase status like 'paid'/'unpaid'/'pending') so
-  // both Dashboard's own TollTable and TollHistoryPage can each format
-  // or filter them however they need, rather than one hook baking in
-  // a single display format.
   const [tolls, setTolls] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,11 +78,47 @@ export function useTolls(apiBaseUrl = '') {
     load();
   }, [load]);
 
+  const syncTolls = useCallback(async () => {
+    setSyncing(true);
+    setSyncError('');
+    try {
+      const csrfToken = await getCsrfToken(apiBaseUrl);
+      const response = await fetch(`${apiBaseUrl}/api/tolls/sync/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({}),
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('Your session expired. Please log in again.');
+      }
+      if (!response.ok) {
+        throw new Error('Could not sync tolls.');
+      }
+
+      const data = await response.json();
+      await load();
+      return data.new_tolls;
+    } catch (err) {
+      setSyncError(err.message);
+      throw err;
+    } finally {
+      setSyncing(false);
+    }
+  }, [apiBaseUrl, load]);
+
   return {
     tolls,
     alerts,
     loading,
     loadError,
     reload: load,
+    syncTolls,
+    syncing,
+    syncError,
   };
 }

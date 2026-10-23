@@ -46,65 +46,65 @@ function StatusBadge({ status }) {
 }
 
 function TollTable({ rows }) {
-  return (
-    <div className="toll-table-wrapper">
-      <table className="toll-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Location</th>
-            <th>Vehicle</th>
-            <th>Amount</th>
-            <th>Status</th>
-          </tr>
-        </thead>
+    return (
+        <div className="toll-table-wrapper">
+            <table className="toll-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Location</th>
+                        <th>Vehicle</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
 
-        <tbody>
-          {rows.map((toll) => {
-            const date = new Date(toll.timestamp);
+                <tbody>
+                    {rows.map((toll) => {
+                        const date = new Date(toll.timestamp);
 
-            const formattedDate = date.toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            });
+                        const formattedDate = date.toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                        });
 
-            const formattedTime = date.toLocaleTimeString(undefined, {
-              hour: 'numeric',
-              minute: '2-digit',
-            });
+                        const formattedTime = date.toLocaleTimeString(undefined, {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                        });
 
-            const status =
-              toll.status.charAt(0).toUpperCase() + toll.status.slice(1);
+                        const status =
+                            toll.status.charAt(0).toUpperCase() + toll.status.slice(1);
 
-            return (
-              <tr key={toll.id}>
-                <td>
-                  <strong>{formattedDate}</strong>
-                  <span>{formattedTime}</span>
-                </td>
+                        return (
+                            <tr key={toll.id}>
+                                <td>
+                                    <strong>{formattedDate}</strong>
+                                    <span>{formattedTime}</span>
+                                </td>
 
-                <td>
-                  <strong>{toll.location}</strong>
-                  <span>{toll.agency_name}</span>
-                </td>
+                                <td>
+                                    <strong>{toll.location}</strong>
+                                    <span>{toll.agency_name}</span>
+                                </td>
 
-                <td>{toll.vehicle_plate}</td>
+                                <td>{toll.vehicle_plate}</td>
 
-                <td className="toll-amount">
-                  ${Number(toll.amount).toFixed(2)}
-                </td>
+                                <td className="toll-amount">
+                                    ${Number(toll.amount).toFixed(2)}
+                                </td>
 
-                <td>
-                  <StatusBadge status={status} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+                                <td>
+                                    <StatusBadge status={status} />
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </div>
+    );
 }
 
 function AlertList({ items, loading, loadError }) {
@@ -142,12 +142,12 @@ function AlertList({ items, loading, loadError }) {
 }
 
 export default function Dashboard({
-  user,
-  onLogout,
-  loggingOut,
-  logoutError,
-  apiBaseUrl = '',
-  onAccountDeleted,
+    user,
+    onLogout,
+    loggingOut,
+    logoutError,
+    apiBaseUrl = '',
+    onAccountDeleted,
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
 
@@ -168,6 +168,9 @@ export default function Dashboard({
         loading: tollsLoading,
         loadError: tollsError,
         reload: reloadTolls,
+        syncTolls,
+        syncing,
+        syncError,
     } = useTolls(apiBaseUrl);
 
     const {
@@ -226,7 +229,6 @@ export default function Dashboard({
                         onToggleActive={toggleActive}
                     />
                 );
-
             case 'Toll History':
                 return (
                     <TollHistoryPage
@@ -235,15 +237,24 @@ export default function Dashboard({
                         loading={tollsLoading}
                         loadError={tollsError}
                         onReload={reloadTolls}
+                        onSync={syncTolls}
+                        syncing={syncing}
+                        syncError={syncError}
                     />
                 );
             case 'Analytics':
                 return (
                     <AnalyticsPage
                         spending={spending}
-                        loading={analyticsLoading}
-                        loadError={analyticsError}
-                        onReload={reloadAnalytics}
+                        tolls={tolls}
+                        vehicles={vehicles}
+                        loading={analyticsLoading || tollsLoading || vehiclesLoading}
+                        loadError={analyticsError || tollsError || vehiclesError}
+                        onReload={() => {
+                            reloadAnalytics();
+                            reloadTolls();
+                            reload();
+                        }}
                     />
                 );
             case 'Alerts':
@@ -394,9 +405,9 @@ export default function Dashboard({
     const pageHeader =
         activePage === 'Dashboard'
             ? {
-                  title: `Welcome back, ${firstName}.`,
-                  subtitle: "Here's what's happening with your toll activity.",
-              }
+                title: `Welcome back, ${firstName}.`,
+                subtitle: "Here's what's happening with your toll activity.",
+            }
             : PAGE_HEADERS[activePage];
 
     return (

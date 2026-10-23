@@ -1,6 +1,8 @@
 import hashlib
 import json
 
+from .mock_toll_api import generate_mock_events
+from .notifications import notify_new_tolls
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
@@ -33,7 +35,7 @@ from .emails import (
     send_verification_email,
     send_welcome_email,
 )
-from .models import Notification, TollTransaction, Vehicle
+from .models import Notification, TollAgency, TollTransaction, Vehicle
 from .serializers import (
     NotificationSerializer,
     RegisterSerializer,
@@ -86,6 +88,46 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             .order_by('-timestamp')
         )
 
+class SyncTollsView(APIView):
+    """Pulls mock toll events for every vehicle the logged-in user owns,
+    and writes any new ones into TollTransaction."""
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        vehicles = Vehicle.objects.filter(user=request.user)
+        created_count = 0
+        new_tolls = []
+
+        for vehicle in vehicles:
+            events = generate_mock_events(vehicle.license_plate, vehicle.state)
+
+            for event in events:
+                agency, _ = TollAgency.objects.get_or_create(
+                    name=event["agency_name"],
+                    state=event["agency_state"],
+                )
+
+                toll, created = TollTransaction.objects.get_or_create(
+                    external_id=event["external_id"],
+                    defaults={
+                        "vehicle": vehicle,
+                        "toll_agency": agency,
+                        "location": event["location"],
+                        "amount": event["amount"],
+                        "timestamp": event["timestamp"],
+                        "status": event["status"],
+                    },
+                )
+                if created:
+                    created_count += 1
+                    new_tolls.append(toll)
+
+        # In-app alert + one email for tolls that just showed up.
+        notify_new_tolls(request.user, new_tolls)
+
+        return Response({"new_tolls": created_count})
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     # GET /api/notifications/       list your alerts
@@ -403,6 +445,7 @@ from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 
 class SpendingAnalyticsView(generics.GenericAPIView):
+    queryset = TollTransaction.objects.none()
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated]
 

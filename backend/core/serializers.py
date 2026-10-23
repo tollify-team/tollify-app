@@ -162,7 +162,7 @@ class TollTransactionSerializer(serializers.ModelSerializer):
         model = TollTransaction
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
-            'location', 'amount', 'timestamp', 'status',
+            'location', 'amount', 'timestamp', 'due_date', 'status',
         ]
         read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name']
 

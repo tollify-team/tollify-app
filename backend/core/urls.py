@@ -4,8 +4,8 @@ from rest_framework.routers import SimpleRouter
 from . import views
 from .account_views import delete_account
 from .admin_views import AdminUserDetailView, AdminUserListView
-from .views import RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView, FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info
-
+from .views import (RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView,
+                    FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,)
 
 router = SimpleRouter()
 router.register('vehicles', VehicleViewSet, basename='vehicle')
@@ -16,6 +16,8 @@ router.register('fleet/vehicles', FleetVehicleViewSet, basename='fleet-vehicle')
 
 
 urlpatterns = [
+    path('api/tolls/sync/', SyncTollsView.as_view()),         
+    path('api/', include(router.urls)), 
     path("health/", views.health_check, name="health_check"),
     path("auth/register/", RegisterView.as_view(), name="auth_register"),
     path("auth/verify/", views.verify_email, name="verify_email"),
@@ -26,11 +28,12 @@ urlpatterns = [
     path("auth/delete-account/", delete_account, name="delete_account"),
     path("auth/password-reset/", views.password_reset_request, name="password_reset_request"),
     path("auth/password-reset/confirm/", views.password_reset_confirm, name="password_reset_confirm"),
+    path("tolls/sync/", SyncTollsView.as_view(), name="sync_tolls"),
     path("", include(router.urls)),
     path("analytics/spending/", SpendingAnalyticsView.as_view(), name="analytics_spending"),
     path("admin/users/", AdminUserListView.as_view(), name="admin_user_list"),
     path("admin/users/<int:pk>/", AdminUserDetailView.as_view(), name="admin_user_detail"),
     path("fleet/analytics/", FleetAnalyticsView.as_view(), name="fleet_analytics"),
     path("auth/fleet/info/", views.fleet_info, name="fleet_info"),
-    
+
 ]
