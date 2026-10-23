@@ -110,7 +110,23 @@ export function useTolls(apiBaseUrl = '') {
       setSyncing(false);
     }
   }, [apiBaseUrl, load]);
+    const markPaid = useCallback(async (id) => {
+    const csrfToken = await getCsrfToken(apiBaseUrl);
+    const response = await fetch(`${apiBaseUrl}/api/tolls/${id}/mark-paid/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-CSRFToken': csrfToken },
+    });
 
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Your session expired. Please log in again.');
+    }
+    if (!response.ok) {
+      throw new Error('Could not mark this toll as paid.');
+    }
+
+    await load();
+  }, [apiBaseUrl, load]);
   return {
     tolls,
     alerts,
@@ -120,5 +136,6 @@ export function useTolls(apiBaseUrl = '') {
     syncTolls,
     syncing,
     syncError,
+    markPaid,
   };
 }

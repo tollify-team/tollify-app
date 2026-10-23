@@ -23,6 +23,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from django.shortcuts import get_object_or_404
 
+from rest_framework.decorators import action
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
@@ -87,6 +88,19 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             .select_related('vehicle', 'toll_agency')
             .order_by('-timestamp')
         )
+    @action(detail=True, methods=['post'], url_path='mark-paid')
+    def mark_paid(self, request, pk=None):
+        toll = self.get_object()  # 404s unless the toll belongs to this user
+        if toll.status != 'paid':
+            toll.status = 'paid'
+            toll.save(update_fields=['status'])
+            Notification.objects.create(
+                user=request.user,
+                transaction=toll,
+                type='payment_confirmed',
+                message=f'Payment of ${toll.amount} to {toll.toll_agency.name} marked as paid.',
+            )
+        return Response(self.get_serializer(toll).data)
 
 class SyncTollsView(APIView):
     """Pulls mock toll events for every vehicle the logged-in user owns,
