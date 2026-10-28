@@ -1,6 +1,7 @@
 import hashlib
 import json
-
+from decimal import Decimal
+from django.db import transaction
 from .mock_toll_api import generate_mock_events
 from .notifications import notify_new_tolls
 from django.conf import settings
@@ -101,7 +102,58 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 message=f'Payment of ${toll.amount} to {toll.toll_agency.name} marked as paid.',
             )
         return Response(self.get_serializer(toll).data)
+    @action(detail=False, methods=['post'], url_path='bulk-mark-paid')
+    def bulk_mark_paid(self, request):
+        ids = request.data.get('ids')
 
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= 100
+            or any(type(toll_id) is not int or toll_id <= 0 for toll_id in ids)
+            or len(set(ids)) != len(ids)
+        ):
+            return Response(
+                {'error': 'Provide 1 to 100 distinct toll IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            tolls = list(
+                self.get_queryset()
+                .filter(pk__in=ids)
+                .select_for_update()
+            )
+
+            if len(tolls) != len(ids):
+                return Response(
+                    {'error': 'One or more tolls were not found.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if len({toll.toll_agency_id for toll in tolls}) != 1:
+                return Response(
+                    {'error': 'Select tolls from the same agency.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if any(toll.status == 'paid' for toll in tolls):
+                return Response(
+                    {'error': 'One or more tolls are already marked as paid.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            total = sum((toll.amount for toll in tolls), Decimal('0.00'))
+            TollTransaction.objects.filter(pk__in=ids).update(status='paid')
+            Notification.objects.create(
+                user=request.user,
+                type='payment_confirmed',
+                message=(
+                    f'Marked {len(tolls)} tolls totaling ${total:.2f} '
+                    f'to {tolls[0].toll_agency.name} as paid.'
+                ),
+            )
+
+        return Response({'updated': len(tolls)})
 class SyncTollsView(APIView):
     """Pulls mock toll events for every vehicle the logged-in user owns,
     and writes any new ones into TollTransaction."""

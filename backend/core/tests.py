@@ -217,3 +217,102 @@ class NewTollAlertTests(BaseTollTestCase):
         # the always-fresh toll from the mock API produces a new-toll alert
         self.assertGreaterEqual(Notification.objects.filter(type='new_toll').count(), 1)
         self.assertGreaterEqual(len(mail.outbox), 1)
+
+class BulkMarkPaidTests(BaseTollTestCase):
+    URL = '/api/tolls/bulk-mark-paid/'
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def mark_bulk(self, ids):
+        return self.client.post(
+            self.URL,
+            data={'ids': ids},
+            content_type='application/json',
+        )
+
+    def test_marks_same_agency_tolls_and_sends_one_confirmation(self):
+        first = self.make_toll(ext='B1', amount='4.50')
+        second = self.make_toll(
+            ext='B2', status='pending', amount='6.00'
+        )
+
+        response = self.mark_bulk([first.id, second.id])
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['updated'], 2)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, 'paid')
+        self.assertEqual(second.status, 'paid')
+        self.assertEqual(
+            Notification.objects.filter(type='payment_confirmed').count(),
+            1,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('$10.50', mail.outbox[0].body)
+
+    def test_rejects_different_agencies_without_changing_any_toll(self):
+        first = self.make_toll(ext='B1')
+        second = self.make_toll(ext='B2')
+        second.toll_agency = TollAgency.objects.create(
+            name='Chicago Skyway', state='IL'
+        )
+        second.save(update_fields=['toll_agency'])
+
+        response = self.mark_bulk([first.id, second.id])
+
+        self.assertEqual(response.status_code, 400)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, 'unpaid')
+        self.assertEqual(second.status, 'unpaid')
+        self.assertFalse(Notification.objects.exists())
+
+    def test_rejects_another_users_toll_without_partial_update(self):
+        first = self.make_toll(ext='B1')
+        other = User.objects.create_user(
+            username='other', password='other-password'
+        )
+        other_vehicle = Vehicle.objects.create(
+            user=other, license_plate='XYZ999', state='WI'
+        )
+        second = self.make_toll(ext='B2', user_vehicle=other_vehicle)
+
+        response = self.mark_bulk([first.id, second.id])
+
+        self.assertEqual(response.status_code, 400)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.status, 'unpaid')
+        self.assertEqual(second.status, 'unpaid')
+
+    def test_rejects_already_paid_toll_without_partial_update(self):
+        first = self.make_toll(ext='B1')
+        second = self.make_toll(ext='B2', status='paid')
+
+        response = self.mark_bulk([first.id, second.id])
+
+        self.assertEqual(response.status_code, 400)
+        first.refresh_from_db()
+        self.assertEqual(first.status, 'unpaid')
+        self.assertEqual(
+            Notification.objects.filter(type='payment_confirmed').count(),
+            0,
+        )
+
+    def test_repeated_confirmation_does_not_create_another_alert(self):
+        first = self.make_toll(ext='B1')
+        second = self.make_toll(ext='B2')
+
+        self.assertEqual(
+            self.mark_bulk([first.id, second.id]).status_code, 200
+        )
+        self.assertEqual(
+            self.mark_bulk([first.id, second.id]).status_code, 400
+        )
+        self.assertEqual(
+            Notification.objects.filter(type='payment_confirmed').count(),
+            1,
+        )

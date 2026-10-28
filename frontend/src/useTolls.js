@@ -9,7 +9,6 @@ async function fetchJson(apiBaseUrl, path) {
   if (response.status === 401 || response.status === 403) {
     throw new Error('Your session expired. Please log in again.');
   }
-
   if (!response.ok) {
     throw new Error('Could not load data.');
   }
@@ -23,6 +22,7 @@ async function getCsrfToken(apiBaseUrl) {
     cache: 'no-store',
   });
   if (!response.ok) throw new Error('Could not initialize the request.');
+
   const data = await response.json();
   if (!data.csrfToken) throw new Error('Missing CSRF token.');
   return data.csrfToken;
@@ -65,7 +65,9 @@ export function useTolls(apiBaseUrl = '') {
 
       setTolls(Array.isArray(tollData) ? tollData : tollData.results ?? []);
 
-      const notifList = Array.isArray(notifData) ? notifData : notifData.results ?? [];
+      const notifList = Array.isArray(notifData)
+        ? notifData
+        : notifData.results ?? [];
       setAlerts(notifList.map(formatNotification));
     } catch (err) {
       setLoadError(err.message);
@@ -81,6 +83,7 @@ export function useTolls(apiBaseUrl = '') {
   const syncTolls = useCallback(async () => {
     setSyncing(true);
     setSyncError('');
+
     try {
       const csrfToken = await getCsrfToken(apiBaseUrl);
       const response = await fetch(`${apiBaseUrl}/api/tolls/sync/`, {
@@ -110,13 +113,17 @@ export function useTolls(apiBaseUrl = '') {
       setSyncing(false);
     }
   }, [apiBaseUrl, load]);
-    const markPaid = useCallback(async (id) => {
+
+  const markPaid = useCallback(async (id) => {
     const csrfToken = await getCsrfToken(apiBaseUrl);
-    const response = await fetch(`${apiBaseUrl}/api/tolls/${id}/mark-paid/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'X-CSRFToken': csrfToken },
-    });
+    const response = await fetch(
+      `${apiBaseUrl}/api/tolls/${id}/mark-paid/`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-CSRFToken': csrfToken },
+      }
+    );
 
     if (response.status === 401 || response.status === 403) {
       throw new Error('Your session expired. Please log in again.');
@@ -127,6 +134,33 @@ export function useTolls(apiBaseUrl = '') {
 
     await load();
   }, [apiBaseUrl, load]);
+
+  const markPaidBulk = useCallback(async (ids) => {
+    const csrfToken = await getCsrfToken(apiBaseUrl);
+    const response = await fetch(
+      `${apiBaseUrl}/api/tolls/bulk-mark-paid/`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({ ids }),
+      }
+    );
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Your session expired. Please log in again.');
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Could not mark these tolls as paid.');
+    }
+
+    await load();
+  }, [apiBaseUrl, load]);
+
   return {
     tolls,
     alerts,
@@ -137,5 +171,6 @@ export function useTolls(apiBaseUrl = '') {
     syncing,
     syncError,
     markPaid,
+    markPaidBulk,
   };
 }

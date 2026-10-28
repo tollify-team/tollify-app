@@ -10,16 +10,23 @@ function formatDue(dueDate) {
   });
 }
 
-export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
+export default function PaymentRedirectPage({
+  tolls = [],
+  onMarkPaid,
+  onMarkPaidBulk,
+  onBack,
+}) {
   const [opened, setOpened] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
+  const toll = tolls[0];
+
   if (!toll) {
     return (
       <div className="toll-section pay-page">
-        <p className="page-empty">We couldn't find that toll.</p>
+        <p className="page-empty">We couldn't find those tolls.</p>
         <div className="pay-actions">
           <button type="button" className="text-button" onClick={onBack}>
             Back to toll history
@@ -29,14 +36,23 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
     );
   }
 
-  const paid = done || toll.status === 'paid';
-  const dueLabel = formatDue(toll.due_date);
+  const total = tolls.reduce(
+    (sum, item) => sum + Number(item.amount),
+    0
+  );
+  const paid = done || tolls.every((item) => item.status === 'paid');
+  const multiple = tolls.length > 1;
 
   async function handleConfirm() {
     setSaving(true);
     setError('');
+
     try {
-      await onMarkPaid(toll.id);
+      if (multiple) {
+        await onMarkPaidBulk(tolls.map((item) => item.id));
+      } else {
+        await onMarkPaid(toll.id);
+      }
       setDone(true);
     } catch (err) {
       setError(err.message);
@@ -55,15 +71,52 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
       </div>
 
       <dl className="settings-list">
-        <div><dt>Location</dt><dd>{toll.location}</dd></div>
-        <div><dt>Vehicle</dt><dd>{toll.vehicle_plate} ({toll.vehicle_state})</dd></div>
-        <div><dt>Amount</dt><dd>${Number(toll.amount).toFixed(2)}</dd></div>
-        {dueLabel && <div><dt>Due</dt><dd>{dueLabel}</dd></div>}
+        <div>
+          <dt>Agency</dt>
+          <dd>{toll.agency_name}</dd>
+        </div>
+        <div>
+          <dt>Tolls</dt>
+          <dd>{tolls.length}</dd>
+        </div>
+        <div>
+          <dt>Total amount</dt>
+          <dd>${total.toFixed(2)}</dd>
+        </div>
       </dl>
+
+      <div className="toll-table-wrapper">
+        <table className="toll-table">
+          <thead>
+            <tr>
+              <th>Location</th>
+              <th>Vehicle</th>
+              <th>Amount</th>
+              <th>Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tolls.map((item) => (
+              <tr key={item.id}>
+                <td>{item.location}</td>
+                <td>
+                  {item.vehicle_plate} ({item.vehicle_state})
+                </td>
+                <td>${Number(item.amount).toFixed(2)}</td>
+                <td>{formatDue(item.due_date) || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {paid ? (
         <>
-          <p className="page-empty">This toll is marked as paid.</p>
+          <p className="page-empty">
+            {multiple
+              ? 'These tolls are marked as paid.'
+              : 'This toll is marked as paid.'}
+          </p>
           <div className="pay-actions">
             <button type="button" className="pay-button" onClick={onBack}>
               Back to toll history
@@ -76,8 +129,8 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
             <li>
               <strong>Pay on {toll.agency_name}'s website</strong>
               <p>
-                Tollify doesn't take payments. You'll pay {toll.agency_name} directly,
-                in a new tab, so this page stays open.
+                Tollify doesn't take payments. Pay the listed tolls directly
+                with {toll.agency_name} in the new tab, then return here.
               </p>
               {toll.agency_payment_url ? (
                 <a
@@ -97,16 +150,30 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
             </li>
             <li>
               <strong>Come back and confirm</strong>
-              <p>Once you've paid, confirm it here so Tollify can update your toll history.</p>
+              <p>
+                After paying every listed toll, confirm here to update your
+                toll history.
+              </p>
               <button
                 type="button"
                 className="pay-button"
                 onClick={handleConfirm}
-                disabled={saving || (!opened && Boolean(toll.agency_payment_url))}
+                disabled={
+                  saving ||
+                  (!opened && Boolean(toll.agency_payment_url))
+                }
               >
-                {saving ? 'Saving\u2026' : "I've paid this toll"}
+                {saving
+                  ? 'Saving…'
+                  : multiple
+                    ? "I've paid these tolls"
+                    : "I've paid this toll"}
               </button>
-              {error && <p className="pay-error" role="alert">{error}</p>}
+              {error && (
+                <p className="pay-error" role="alert">
+                  {error}
+                </p>
+              )}
             </li>
           </ol>
 

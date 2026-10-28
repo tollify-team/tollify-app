@@ -155,7 +155,7 @@ export default function Dashboard({
     onAccountDeleted,
 }) {
     const [activePage, setActivePage] = useState('Dashboard');
-    const [payingTollId, setPayingTollId] = useState(null);
+    const [payingTollIds, setPayingTollIds] = useState([]);
     const {
         vehicles,
         loading: vehiclesLoading,
@@ -177,6 +177,7 @@ export default function Dashboard({
         syncing,
         syncError,
         markPaid,
+        markPaidBulk,
     } = useTolls(apiBaseUrl);
 
     const {
@@ -235,31 +236,36 @@ export default function Dashboard({
                         onToggleActive={toggleActive}
                     />
                 );
-            case 'Toll History':
-                return (
-                    <TollHistoryPage
-                        tolls={tolls}
-                        vehicles={vehicles}
-                        loading={tollsLoading}
-                        loadError={tollsError}
-                        onReload={reloadTolls}
-                        onSync={syncTolls}
-                        syncing={syncing}
-                        syncError={syncError}
-                        onPay={(id) => {
-                            setPayingTollId(id);
-                            setActivePage('Pay Toll');
-                        }}
-                    />
-                );
-            case 'Pay Toll':
-                return (
-                    <PaymentRedirectPage
-                        toll={tolls.find((t) => t.id === payingTollId)}
-                        onMarkPaid={markPaid}
-                        onBack={() => setActivePage('Toll History')}
-                    />
-                );
+                case 'Toll History':
+                    return (
+                        <TollHistoryPage
+                            tolls={tolls}
+                            vehicles={vehicles}
+                            loading={tollsLoading}
+                            loadError={tollsError}
+                            onReload={reloadTolls}
+                            onSync={syncTolls}
+                            syncing={syncing}
+                            syncError={syncError}
+                            onPay={(id) => {
+                                setPayingTollIds([id]);
+                                setActivePage('Pay Toll');
+                            }}
+                            onPayMultiple={(ids) => {
+                                setPayingTollIds(ids);
+                                setActivePage('Pay Toll');
+                            }}
+                        />
+                    );
+                case 'Pay Toll':
+                    return (
+                        <PaymentRedirectPage
+                            tolls={tolls.filter((t) => payingTollIds.includes(t.id))}
+                            onMarkPaid={markPaid}
+                            onMarkPaidBulk={markPaidBulk}
+                            onBack={() => setActivePage('Toll History')}
+                        />
+                    );
             case 'Analytics':
                 return (
                     <AnalyticsPage
