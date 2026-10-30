@@ -163,9 +163,9 @@ class TollTransactionSerializer(serializers.ModelSerializer):
         model = TollTransaction
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
-            'agency_payment_url', 'location', 'amount', 'timestamp', 'due_date', 'status',
+            'agency_payment_url', 'location', 'amount', 'timestamp', 'due_date', 'status', 'paid_at',
         ]
-        read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name']
+        read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name', 'paid_at']
 
     def get_agency_payment_url(self, obj):
         return payment_url_for(obj.toll_agency.name)
@@ -250,3 +250,26 @@ class FleetInviteCreateSerializer(serializers.Serializer):
         if not cleaned:
             raise serializers.ValidationError('Enter at least one email.')
         return cleaned
+
+from decimal import Decimal
+ 
+from rest_framework import serializers
+ 
+from .models import TollAgency, TollTransaction, Vehicle
+ 
+ 
+class TollAgencySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TollAgency
+        fields = ['id', 'name', 'state']
+ 
+ 
+class AdminCreateTollSerializer(serializers.Serializer):
+    vehicle = serializers.PrimaryKeyRelatedField(queryset=Vehicle.objects.all())
+    agency_name = serializers.CharField(max_length=150)
+    agency_state = serializers.CharField(max_length=2)
+    location = serializers.CharField(max_length=150)
+    amount = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=Decimal('0.01'))
+    status = serializers.ChoiceField(choices=TollTransaction.STATUS_CHOICES, default='unpaid')
+    timestamp = serializers.DateTimeField(required=False)
+    due_date = serializers.DateField(required=False, allow_null=True)

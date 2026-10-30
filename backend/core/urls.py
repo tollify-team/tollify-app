@@ -6,7 +6,7 @@ from .account_views import delete_account
 from .admin_views import AdminUserDetailView, AdminUserListView
 from .views import (RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView,
                     FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,
-                    FleetTollViewSet, FleetInviteView,)
+                    FleetTollViewSet, FleetInviteView, AdminCreateTestTollView, AdminTollAgenciesView)
 
 router = SimpleRouter()
 router.register('vehicles', VehicleViewSet, basename='vehicle')
@@ -38,5 +38,7 @@ urlpatterns = [
     path("fleet/analytics/", FleetAnalyticsView.as_view(), name="fleet_analytics"),
     path("auth/fleet/info/", views.fleet_info, name="fleet_info"),
     path("fleet/invites/", FleetInviteView.as_view(), name="fleet_invites"),
+    path("admin/tolls/create-test/", AdminCreateTestTollView.as_view(), name="admin_create_test_toll"),
+    path("admin/toll-agencies/", AdminTollAgenciesView.as_view(), name="admin_toll_agencies"),
 
 ]
