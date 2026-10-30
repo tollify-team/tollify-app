@@ -616,6 +616,57 @@ def fleet_info(request):
         "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
     })
 
+import uuid
+ 
+from django.utils import timezone
+from rest_framework import generics, permissions, status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from rest_framework.views import APIView
+ 
+from .models import TollAgency
+from .notifications import notify_new_tolls
+from .serializers import AdminCreateTollSerializer, TollAgencySerializer
+ 
+ 
+class AdminTollAgenciesView(generics.ListAPIView):
+ 
+    serializer_class = TollAgencySerializer
+    queryset = TollAgency.objects.all().order_by('name')
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAdminUser]
+ 
+ 
+class AdminCreateTestTollView(APIView):
+ 
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAdminUser]
+ 
+    def post(self, request):
+        serializer = AdminCreateTollSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+ 
+        vehicle = data['vehicle']
+        agency, _ = TollAgency.objects.get_or_create(
+            name=data['agency_name'], state=data['agency_state'],
+        )
+ 
+        toll = TollTransaction.objects.create(
+            vehicle=vehicle,
+            toll_agency=agency,
+            location=data['location'],
+            amount=data['amount'],
+            status=data['status'],
+            timestamp=data.get('timestamp') or timezone.now(),
+            due_date=data.get('due_date'),
+            external_id=f"admin-test-{uuid.uuid4().hex}",
+        )
+ 
+        notify_new_tolls(vehicle.user, [toll])  # same alert/email pipeline as a real sync
+ 
+        return Response(TollTransactionSerializer(toll).data, status=status.HTTP_201_CREATED)
+
 from django.contrib.auth import get_user_model
 from rest_framework import permissions, status
 from rest_framework.authentication import SessionAuthentication

@@ -3,6 +3,9 @@ import './Dashboard.css';
 import './AdminDashboard.css';
 
 import { useAdminUsers } from './useAdminUsers';
+import AdminTestTollPage from './AdminTestTollPage';
+
+const NAV_ITEMS = ['Users', 'Send test toll'];
 
 const ROLE_LABELS = {
   individual: 'Individual',
@@ -80,9 +83,10 @@ function UserDetail({ userId, currentUserId, fetchUser, deleteUser, onBack, onDe
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError('');
 
+    // No setLoading(true)/setError('') here: UserDetail is rendered with
+    // key={selectedId}, so it remounts for every user and always starts
+    // from loading=true, error=''.
     fetchUser(userId)
       .then((data) => {
         if (!cancelled) setDetail(data);
@@ -330,6 +334,7 @@ export default function AdminDashboard({
   const { users, loading, loadError, reload, fetchUser, deleteUser } =
     useAdminUsers(apiBaseUrl);
 
+  const [activePage, setActivePage] = useState('Users');
   const [selectedId, setSelectedId] = useState(null);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -366,22 +371,35 @@ export default function AdminDashboard({
     setSelectedId(id);
   }
 
+  function openPage(page) {
+    setActivePage(page);
+    setSelectedId(null);
+    setNotice('');
+  }
+
   function handleDeleted(label) {
     setSelectedId(null);
     setNotice(`Deleted ${label}.`);
   }
 
-  const pageHeader = selectedId
-    ? {
-        eyebrow: 'USER PROFILE',
-        title: selectedUser ? fullName(selectedUser) || selectedUser.email : 'User',
-        subtitle: 'Account details, vehicles and last sign-in.',
-      }
-    : {
-        eyebrow: 'ADMIN',
-        title: `Welcome back, ${firstName}.`,
-        subtitle: 'Everyone registered on Tollify.',
-      };
+  const pageHeader =
+    activePage === 'Send test toll'
+      ? {
+          eyebrow: 'ADMIN TOOLS',
+          title: 'Send a test toll',
+          subtitle: 'Create a toll on a user\u2019s vehicle and trigger the real alert pipeline.',
+        }
+      : selectedId
+      ? {
+          eyebrow: 'USER PROFILE',
+          title: selectedUser ? fullName(selectedUser) || selectedUser.email : 'User',
+          subtitle: 'Account details, vehicles and last sign-in.',
+        }
+      : {
+          eyebrow: 'ADMIN',
+          title: `Welcome back, ${firstName}.`,
+          subtitle: 'Everyone registered on Tollify.',
+        };
 
   function renderUsers() {
     return (
@@ -537,14 +555,17 @@ export default function AdminDashboard({
         </div>
 
         <nav className="dashboard-nav">
-          <button
-            className="active"
-            aria-current="page"
-            onClick={() => setSelectedId(null)}
-          >
-            <span className="nav-marker" />
-            Users
-          </button>
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item}
+              className={activePage === item ? 'active' : ''}
+              aria-current={activePage === item ? 'page' : undefined}
+              onClick={() => openPage(item)}
+            >
+              <span className="nav-marker" />
+              {item}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -582,7 +603,9 @@ export default function AdminDashboard({
           </div>
         </header>
 
-        {selectedId ? (
+        {activePage === 'Send test toll' ? (
+          <AdminTestTollPage apiBaseUrl={apiBaseUrl} users={users} fetchUser={fetchUser} />
+        ) : selectedId ? (
           <UserDetail
             key={selectedId}
             userId={selectedId}
