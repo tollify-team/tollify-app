@@ -190,7 +190,13 @@ export default function TollHistoryPage({
                           <span>{due.note}</span>
                         </>
                       ) : (
-                        <span>{toll.status === 'paid' ? 'Paid' : '—'}</span>
+                        <span>
+                          {toll.status === 'paid'
+                            ? toll.paid_at
+                              ? `Paid ${new Date(toll.paid_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                              : 'Paid'
+                            : '—'}
+                        </span>
                       )}
                     </td>
 
