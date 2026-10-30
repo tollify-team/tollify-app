@@ -8,6 +8,7 @@ export default function TollHistoryPage({
   onSync,
   syncing,
   syncError,
+  onPay,
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [vehicleFilter, setVehicleFilter] = useState('all');
@@ -155,6 +156,7 @@ export default function TollHistoryPage({
                 <th>Amount</th>
                 <th>Due</th>
                 <th>Status</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -198,6 +200,17 @@ export default function TollHistoryPage({
                       >
                         {status}
                       </span>
+                    </td>
+                                        <td>
+                      {toll.status !== 'paid' && (
+                        <button
+                          type="button"
+                          className="pay-button"
+                          onClick={() => onPay(toll.id)}
+                        >
+                          Pay
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
