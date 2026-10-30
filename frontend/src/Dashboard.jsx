@@ -9,6 +9,7 @@ import AnalyticsPage from './AnalyticsPage';
 import { useAnalytics } from './useAnalytics';
 import PaymentRedirectPage from './PaymentRedirectPage';
 import PaymentHistoryPage from './PaymentHistoryPage';
+import TollApiError from './TollApiError';
 
 const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics', 'Payment History'];
 
@@ -312,6 +313,17 @@ export default function Dashboard({
                 );
 
             default:
+                if (tollsLoading) {
+                    return (
+                        <p className="page-empty">
+                            Loading toll information...
+                        </p>
+                    );
+                }
+
+                if (tollsError) {
+                    return null;
+                }
                 return (
                     <>
                         <section className="vehicle-bar">
@@ -532,6 +544,14 @@ export default function Dashboard({
                     </div>
 
                 </header>
+
+                {tollsError && !tollsLoading && activePage === 'Dashboard' && (
+                    <TollApiError
+                        message={tollsError}
+                        onRetry={reloadTolls}
+                        retrying={tollsLoading}
+                    />
+                )}
 
                 {renderPage()}
 
