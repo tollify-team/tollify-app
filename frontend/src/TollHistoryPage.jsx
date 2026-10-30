@@ -97,14 +97,16 @@ export default function TollHistoryPage({
     return (
     <div className="toll-section toll-history-page">
       <div className="toll-sync-bar">
-        <button
-          type="button"
-          className="text-button"
-          onClick={onSync}
-          disabled={syncing}
-        >
-          {syncing ? 'Syncing\u2026' : 'Sync tolls'}
-        </button>
+          {onSync && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={onSync}
+              disabled={syncing}
+            >
+              {syncing ? 'Syncing\u2026' : 'Sync tolls'}
+            </button>
+          )}
         {syncError && <span className="toll-sync-error">{syncError}</span>}
       </div>
 

@@ -17,6 +17,8 @@ import { useFleetAnalytics } from './useFleetAnalytics';
 import { useFleetJoinCode } from './useFleetJoinCode';
 import { useFleetInvites } from './useFleetInvites';
 
+import TollApiError from './TollApiError';
+
 const NAV_ITEMS = [
   'Dashboard',
   'My Vehicles',
@@ -251,9 +253,14 @@ export default function FleetDashboard({
 
     if (vehiclesError || tollsError) {
       return (
-        <p className="page-empty" role="alert">
-          {vehiclesError || tollsError}
-        </p>
+        <TollApiError
+          message={vehiclesError || tollsError}
+          onRetry={() => {
+            reloadVehicles();
+            reloadTolls();
+          }}
+          retrying={vehiclesLoading || tollsLoading}
+        />
       );
     }
 

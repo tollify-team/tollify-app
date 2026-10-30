@@ -1,21 +1,143 @@
 import { useCallback, useEffect, useState } from 'react';
 
-async function fetchJson(apiBaseUrl, path) {
-  const response = await fetch(`${apiBaseUrl}/api${path}`, {
-    credentials: 'include',
-    cache: 'no-store',
-  });
 
-  if (response.status === 401 || response.status === 403) {
-    throw new Error('Your session expired. Please log in again.');
+const REQUEST_TIMEOUT_MS = 10000;
+const SIMULATION_KEY = 'tollify:toll-api-simulation';
+
+// enable when running the dev server
+function simulatedFailure(path) {
+  if (!import.meta.env.DEV || path !== '/tolls/') {
+    return '';
+  }
+
+  try {
+    return sessionStorage.getItem(SIMULATION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function errorForStatus(status) {
+  if (status === 401 || status === 403) {
+    return 'Your session expired. Please log in again.';
+  }
+
+  if (status === 429) {
+    return 'The toll service is receiving too many requests. Please try again shortly.';
+  }
+
+  if (status >= 500) {
+    return 'The toll service is temporarily unavailable. Your toll information may be out of date. Please try again.';
+  }
+
+  return 'Could not retrieve toll information. Please try again.';
+}
+
+
+
+async function fetchJson(
+  apiBaseUrl,
+  path,
+  { validateTolls = false } = {}
+) {
+  const simulation = simulatedFailure(path);
+
+  if (simulation === '500') {
+    throw new Error(errorForStatus(503));
+  }
+
+  if (simulation === 'network') {
+    throw new Error(
+      'Cannot connect to the toll service. Check your connection and try again.'
+    );
+  }
+
+  if (simulation === 'timeout') {
+    throw new Error(
+      'The toll service took too long to respond. Please try again.'
+    );
+  }
+
+  if (simulation === 'invalid') {
+    throw new Error(
+      'The toll service returned invalid information. We are not displaying potentially incorrect toll data.'
+    );
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    REQUEST_TIMEOUT_MS
+  );
+
+  let response;
+
+  try {
+    response = await fetch(`${apiBaseUrl}/api${path}`, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error(
+        'The toll service took too long to respond. Please try again.'
+      );
+    }
+
+    throw new Error(
+      'Cannot connect to the toll service. Check your connection and try again.'
+    );
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (!response.ok) {
-    throw new Error('Could not load data.');
+    throw new Error(errorForStatus(response.status));
   }
 
-  return response.json();
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      'The toll service returned an unreadable response. Please try again.'
+    );
+  }
+
+  if (validateTolls) {
+    const rows = Array.isArray(data)
+      ? data
+      : data?.results;
+
+    const valid =
+      Array.isArray(rows) &&
+      rows.every((toll) =>
+        toll &&
+        typeof toll === 'object' &&
+        toll.id != null &&
+        typeof toll.timestamp === 'string' &&
+        !Number.isNaN(Date.parse(toll.timestamp)) &&
+        toll.amount != null &&
+        toll.amount !== '' &&
+        Number.isFinite(Number(toll.amount)) &&
+        Number(toll.amount) >= 0 &&
+        ['paid', 'unpaid', 'pending'].includes(toll.status)
+      );
+
+    if (!valid) {
+      throw new Error(
+        'The toll service returned invalid information. We are not displaying potentially incorrect toll data.'
+      );
+    }
+
+    return rows;
+  }
+
+  return data;
 }
+
 
 async function getCsrfToken(apiBaseUrl) {
   const response = await fetch(`${apiBaseUrl}/api/auth/csrf/`, {
@@ -53,26 +175,53 @@ export function useTolls(apiBaseUrl = '') {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState('');
 
+
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
 
+    // Clear previous data so stale tolls are not displayed.
+    setTolls([]);
+    setAlerts([]);
+
     try {
-      const [tollData, notifData] = await Promise.all([
-        fetchJson(apiBaseUrl, '/tolls/'),
-        fetchJson(apiBaseUrl, '/notifications/'),
-      ]);
+      const tollData = await fetchJson(
+        apiBaseUrl,
+        '/tolls/',
+        { validateTolls: true }
+      );
 
-      setTolls(Array.isArray(tollData) ? tollData : tollData.results ?? []);
+      setTolls(tollData);
 
-      const notifList = Array.isArray(notifData) ? notifData : notifData.results ?? [];
-      setAlerts(notifList.map(formatNotification));
+      // A notification failure should not hide valid toll data.
+      try {
+        const notifData = await fetchJson(
+          apiBaseUrl,
+          '/notifications/'
+        );
+
+        const notifList = Array.isArray(notifData)
+          ? notifData
+          : notifData?.results;
+
+        setAlerts(
+          Array.isArray(notifList)
+            ? notifList.map(formatNotification)
+            : []
+        );
+      } catch {
+        setAlerts([]);
+      }
     } catch (err) {
-      setLoadError(err.message);
+      setTolls([]);
+      setLoadError(
+        err.message || 'Could not load toll information.'
+      );
     } finally {
       setLoading(false);
     }
   }, [apiBaseUrl]);
+
 
   useEffect(() => {
     load();
@@ -93,11 +242,8 @@ export function useTolls(apiBaseUrl = '') {
         body: JSON.stringify({}),
       });
 
-      if (response.status === 401 || response.status === 403) {
-        throw new Error('Your session expired. Please log in again.');
-      }
       if (!response.ok) {
-        throw new Error('Could not sync tolls.');
+        throw new Error(errorForStatus(response.status));
       }
 
       const data = await response.json();
@@ -110,7 +256,7 @@ export function useTolls(apiBaseUrl = '') {
       setSyncing(false);
     }
   }, [apiBaseUrl, load]);
-    const markPaid = useCallback(async (id) => {
+  const markPaid = useCallback(async (id) => {
     const csrfToken = await getCsrfToken(apiBaseUrl);
     const response = await fetch(`${apiBaseUrl}/api/tolls/${id}/mark-paid/`, {
       method: 'POST',
@@ -118,11 +264,8 @@ export function useTolls(apiBaseUrl = '') {
       headers: { 'X-CSRFToken': csrfToken },
     });
 
-    if (response.status === 401 || response.status === 403) {
-      throw new Error('Your session expired. Please log in again.');
-    }
     if (!response.ok) {
-      throw new Error('Could not mark this toll as paid.');
+      throw new Error(errorForStatus(response.status));
     }
 
     // The server also says whether it emailed a receipt (receipt_emailed).
