@@ -74,13 +74,16 @@ class TollTransaction(models.Model):
     timestamp = models.DateTimeField()
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    paid_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
-        # Real-world deadline: toll date + the paying window of this agency
-        # (see payment_rules.py). Runs for every code path that saves a toll.
         if self.due_date is None and self.timestamp:
             agency_name = self.toll_agency.name if self.toll_agency_id else None
             self.due_date = self.timestamp.date() + timedelta(days=payment_window_days(agency_name))
+        # A toll that arrives already paid (transponder, auto-pay) counts as
+        # paid when it happened. Tolls paid through the app set paid_at themselves.
+        if self.status == 'paid' and self.paid_at is None:
+            self.paid_at = self.timestamp
         super().save(*args, **kwargs)
 
     def __str__(self):

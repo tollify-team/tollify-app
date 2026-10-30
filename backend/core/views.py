@@ -27,6 +27,7 @@ from rest_framework.decorators import action
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
+from django.utils import timezone
 
 from .emails import (
     EMAIL_VERIFY_MAX_AGE,
@@ -93,6 +94,7 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
         toll = self.get_object()  # 404s unless the toll belongs to this user
         if toll.status != 'paid':
             toll.status = 'paid'
+            toll.paid_at = timezone.now()
             toll.save(update_fields=['status'])
             Notification.objects.create(
                 user=request.user,

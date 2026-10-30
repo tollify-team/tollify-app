@@ -163,9 +163,9 @@ class TollTransactionSerializer(serializers.ModelSerializer):
         model = TollTransaction
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
-            'agency_payment_url', 'location', 'amount', 'timestamp', 'due_date', 'status',
+            'agency_payment_url', 'location', 'amount', 'timestamp', 'due_date', 'status', 'paid_at',
         ]
-        read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name']
+        read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name', 'paid_at']
 
     def get_agency_payment_url(self, obj):
         return payment_url_for(obj.toll_agency.name)

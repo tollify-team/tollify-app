@@ -1,9 +1,14 @@
 # Where a driver actually pays each agency. Matches on a keyword in the agency
-# name, the same way payment_rules.py does, so name variations still resolve.
+# name, the same way payment_rules.py does.
 AGENCY_PAYMENT_URLS = [
     ("illinois tollway", "https://agency.illinoistollway.com/paybyplate"),
     ("indiana toll road", "https://indianatollroad.org/pay-unpaid-toll"),
     ("skyway", "https://www.chicagoskyway.org/"),
+    ("sunpass", "https://www.sunpass.com/"),
+    ("e-zpass", "https://www.ezpassnj.com/"),
+    ("txtag", "https://www.txtag.org/"),
+    ("fastrak", "https://www.bayareafastrak.org/"),
+    ("ohio turnpike", "https://www.ohioturnpike.org/"),
 ]
 
 
