@@ -211,6 +211,51 @@ def send_payment_reminder_email(user, due_soon, overdue, today):
         "— Tollify\n",
     )
 
+def send_payment_receipt_email(user, toll, paid_for=None):
+    """Receipt for a toll the user confirmed as paid (see confirm_toll_paid in
+    notifications.py, the only caller). Replaces the bare one-line email the
+    generic Notification signal used to send for 'payment_confirmed'.
+
+    Tollify doesn't process payments: the driver pays the agency on the
+    agency's own site and confirms it here, so the email says that plainly
+    instead of implying Tollify took the money.
+
+    paid_for is the toll's owner when someone else (a fleet manager) confirmed
+    it: the receipt then goes to that person and names the driver."""
+    agency = toll.toll_agency.name
+    toll_when = timezone.localtime(toll.timestamp).strftime("%b %d, %Y at %H:%M UTC")
+    confirmed = timezone.now().strftime("%B %d, %Y at %H:%M UTC")
+    if paid_for is not None:
+        driver = paid_for.get_full_name().strip() or paid_for.email or paid_for.get_username()
+        intro = f"You marked ${toll.amount:.2f} to {agency} as paid for {driver}."
+        driver_line = f"  Driver:     {driver}\n"
+    else:
+        intro = f"Payment of ${toll.amount:.2f} to {agency} marked as paid."
+        driver_line = ""
+    return send_email(
+        user.email,
+        "Payment confirmed",
+        f"Hi {user.first_name or 'there'},\n\n"
+        f"{intro}\n\n"
+        "RECEIPT\n"
+        f"  Agency:     {agency}\n"
+        + driver_line +
+        f"  Location:   {toll.location}\n"
+        f"  Toll date:  {toll_when}\n"
+        f"  Vehicle:    {toll.vehicle.license_plate} ({toll.vehicle.state})\n"
+        f"  Amount:     ${toll.amount:.2f}\n"
+        f"  Reference:  Tollify toll #{toll.pk}\n"
+        f"  Confirmed:  {confirmed}\n\n"
+        f"Tollify doesn't process payments: you paid {agency} on its own "
+        "website and confirmed it in Tollify. Keep the agency's receipt or "
+        "confirmation number as your proof of payment.\n\n"
+        "If you didn't confirm this payment, check your toll history at "
+        f"{settings.FRONTEND_URL} and change your password if anything "
+        "looks wrong.\n\n"
+        "— Tollify",
+    )
+
+
 def send_fleet_invite_email(fleet, to):
     link = f"{settings.FRONTEND_URL}/?join_code={fleet.join_code}"
     return send_email(
