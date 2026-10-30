@@ -125,7 +125,10 @@ export function useTolls(apiBaseUrl = '') {
       throw new Error('Could not mark this toll as paid.');
     }
 
+    // The server also says whether it emailed a receipt (receipt_emailed).
+    const data = await response.json().catch(() => ({}));
     await load();
+    return data;
   }, [apiBaseUrl, load]);
   return {
     tolls,

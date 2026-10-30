@@ -2,7 +2,7 @@ import hashlib
 import json
 
 from .mock_toll_api import generate_mock_events
-from .notifications import notify_new_tolls
+from .notifications import confirm_toll_paid, notify_new_tolls
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
@@ -91,16 +91,16 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'], url_path='mark-paid')
     def mark_paid(self, request, pk=None):
         toll = self.get_object()  # 404s unless the toll belongs to this user
-        if toll.status != 'paid':
-            toll.status = 'paid'
-            toll.save(update_fields=['status'])
-            Notification.objects.create(
-                user=request.user,
-                transaction=toll,
-                type='payment_confirmed',
-                message=f'Payment of ${toll.amount} to {toll.toll_agency.name} marked as paid.',
-            )
-        return Response(self.get_serializer(toll).data)
+
+        # confirm_toll_paid (notifications.py) is the single place a toll
+        # becomes paid. It records the in-app alert and emails the receipt
+        # only if THIS call actually changed the toll, so confirming twice
+        # (double-click, two tabs, a retry) never sends a second email.
+        changed, receipt_sent = confirm_toll_paid(toll)
+
+        data = dict(self.get_serializer(toll).data)
+        data['receipt_emailed'] = receipt_sent
+        return Response(data)
 
 class SyncTollsView(APIView):
     """Pulls mock toll events for every vehicle the logged-in user owns,
@@ -678,6 +678,8 @@ class FleetInviteView(APIView):
         return Response(results, status=status.HTTP_200_OK)
 
 class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
+    # GET  /api/fleet/tolls/                list every toll on the fleet's vehicles
+    # POST /api/fleet/tolls/<id>/mark-paid/ confirm payment of one of them
  
     serializer_class = TollTransactionSerializer
     authentication_classes = [SessionAuthentication]
@@ -690,3 +692,19 @@ class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
             .select_related('vehicle', 'toll_agency')
             .order_by('-timestamp')
         )
+
+    @action(detail=True, methods=['post'], url_path='mark-paid')
+    def mark_paid(self, request, pk=None):
+        # get_object() only finds tolls on vehicles of members of THIS manager's
+        # fleet (see get_queryset), so any other toll is a 404, and anyone who
+        # is not a fleet manager is stopped by IsFleetManager above.
+        toll = self.get_object()
+
+        # Same single place a toll becomes paid as for individual users, so a
+        # toll is confirmed once: one alert and one receipt email, however many
+        # times this is called (double-click, two tabs, a retry).
+        changed, receipt_sent = confirm_toll_paid(toll, confirmed_by=request.user)
+
+        data = dict(self.get_serializer(toll).data)
+        data['receipt_emailed'] = receipt_sent
+        return Response(data)
