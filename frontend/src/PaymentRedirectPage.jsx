@@ -10,10 +10,16 @@ function formatDue(dueDate) {
   });
 }
 
-export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
+export default function PaymentRedirectPage({
+  toll,
+  onMarkPaid,
+  onBack,
+  receiptMessage = 'We\u2019ve emailed you a receipt.',
+}) {
   const [opened, setOpened] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const [receiptEmailed, setReceiptEmailed] = useState(false);
   const [error, setError] = useState('');
 
   if (!toll) {
@@ -36,7 +42,8 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
     setSaving(true);
     setError('');
     try {
-      await onMarkPaid(toll.id);
+      const result = await onMarkPaid(toll.id);
+      setReceiptEmailed(Boolean(result && result.receipt_emailed));
       setDone(true);
     } catch (err) {
       setError(err.message);
@@ -63,7 +70,10 @@ export default function PaymentRedirectPage({ toll, onMarkPaid, onBack }) {
 
       {paid ? (
         <>
-          <p className="page-empty">This toll is marked as paid.</p>
+          <p className="page-empty">
+            This toll is marked as paid.
+            {receiptEmailed && ` ${receiptMessage}`}
+          </p>
           <div className="pay-actions">
             <button type="button" className="pay-button" onClick={onBack}>
               Back to toll history

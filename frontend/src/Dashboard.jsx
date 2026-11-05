@@ -8,8 +8,10 @@ import { useTolls } from './useTolls';
 import AnalyticsPage from './AnalyticsPage';
 import { useAnalytics } from './useAnalytics';
 import PaymentRedirectPage from './PaymentRedirectPage';
+import PaymentHistoryPage from './PaymentHistoryPage';
+import TollApiError from './TollApiError';
 
-const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics'];
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics', 'Payment History'];
 
 
 
@@ -37,6 +39,10 @@ const PAGE_HEADERS = {
     'Pay Toll': {
         title: 'Pay toll',
         subtitle: 'Finish paying on the agency\'s website, then confirm here.',
+    },
+        'Payment History': {
+        title: 'Payment history',
+        subtitle: 'Every toll you\'ve paid, and when.',
     },
 };
 
@@ -260,6 +266,15 @@ export default function Dashboard({
                         onBack={() => setActivePage('Toll History')}
                     />
                 );
+            case 'Payment History':
+                return (
+                    <PaymentHistoryPage
+                        tolls={tolls}
+                        loading={tollsLoading}
+                        loadError={tollsError}
+                        onReload={reloadTolls}
+                    />
+                );
             case 'Analytics':
                 return (
                     <AnalyticsPage
@@ -298,6 +313,17 @@ export default function Dashboard({
                 );
 
             default:
+                if (tollsLoading) {
+                    return (
+                        <p className="page-empty">
+                            Loading toll information...
+                        </p>
+                    );
+                }
+
+                if (tollsError) {
+                    return null;
+                }
                 return (
                     <>
                         <section className="vehicle-bar">
@@ -518,6 +544,14 @@ export default function Dashboard({
                     </div>
 
                 </header>
+
+                {tollsError && !tollsLoading && activePage === 'Dashboard' && (
+                    <TollApiError
+                        message={tollsError}
+                        onRetry={reloadTolls}
+                        retrying={tollsLoading}
+                    />
+                )}
 
                 {renderPage()}
 

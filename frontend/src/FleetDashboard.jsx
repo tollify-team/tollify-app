@@ -6,6 +6,8 @@ import FleetVehiclesPage from './FleetVehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
 import FleetMembersPage from './FleetMembersPage';
 import FleetAnalyticsPage from './FleetAnalyticsPage';
+import FleetSettingsPage from './FleetSettingsPage';
+import PaymentRedirectPage from './PaymentRedirectPage';
 
 import { useTolls } from './useTolls';
 import { useFleetVehicles } from './useFleetVehicles.js';
@@ -14,6 +16,8 @@ import { useFleetMembers } from './useFleetMembers';
 import { useFleetAnalytics } from './useFleetAnalytics';
 import { useFleetJoinCode } from './useFleetJoinCode';
 import { useFleetInvites } from './useFleetInvites';
+
+import TollApiError from './TollApiError';
 
 const NAV_ITEMS = [
   'Dashboard',
@@ -47,7 +51,11 @@ const PAGE_HEADERS = {
   },
   Settings: {
     title: 'Settings',
-    subtitle: 'Review your fleet account details.',
+    subtitle: 'Review your account and fleet details.',
+  },
+  'Pay Toll': {
+    title: 'Pay toll',
+    subtitle: "Finish paying on the agency's website, then confirm here.",
   },
 };
 
@@ -102,20 +110,6 @@ function AlertList({ items, loading, loadError }) {
   );
 }
 
-function ComingSoonPage({ name }) {
-  return (
-    <div className="toll-section">
-      <div className="section-heading">
-        <h2>Coming soon</h2>
-      </div>
-
-      <p className="page-empty">
-        {name} isn't available yet. We're still working on it.
-      </p>
-    </div>
-  );
-}
-
 export default function FleetDashboard({
   user,
   onLogout,
@@ -126,6 +120,7 @@ export default function FleetDashboard({
   const [activePage, setActivePage] = useState('Dashboard');
   const [vehicleFilter, setVehicleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [payingTollId, setPayingTollId] = useState(null);
 
   const firstName = user?.first_name || 'Manager';
 
@@ -144,6 +139,7 @@ export default function FleetDashboard({
     loading: tollsLoading,
     loadError: tollsError,
     reload: reloadTolls,
+    markPaid: markFleetTollPaid,
   } = useFleetTolls(apiBaseUrl);
 
   // Alerts stay on the existing personal-scoped hook (unchanged scope -
@@ -257,9 +253,14 @@ export default function FleetDashboard({
 
     if (vehiclesError || tollsError) {
       return (
-        <p className="page-empty" role="alert">
-          {vehiclesError || tollsError}
-        </p>
+        <TollApiError
+          message={vehiclesError || tollsError}
+          onRetry={() => {
+            reloadVehicles();
+            reloadTolls();
+          }}
+          retrying={vehiclesLoading || tollsLoading}
+        />
       );
     }
 
@@ -572,6 +573,20 @@ export default function FleetDashboard({
             loading={tollsLoading}
             loadError={tollsError}
             onReload={reloadTolls}
+            onPay={(id) => {
+              setPayingTollId(id);
+              setActivePage('Pay Toll');
+            }}
+          />
+        );
+
+      case 'Pay Toll':
+        return (
+          <PaymentRedirectPage
+            toll={tolls.find((t) => t.id === payingTollId)}
+            onMarkPaid={markFleetTollPaid}
+            onBack={() => setActivePage('Toll History')}
+            receiptMessage="A receipt has been emailed."
           />
         );
 
@@ -602,7 +617,7 @@ export default function FleetDashboard({
         return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} invites={fleetInvites} />;
 
       case 'Settings':
-        return <ComingSoonPage name="Settings" />;
+        return <FleetSettingsPage user={user} joinCode={fleetJoinCode} />;
 
       default:
         return renderFleetOverview();
