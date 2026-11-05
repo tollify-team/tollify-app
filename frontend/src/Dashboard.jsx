@@ -9,10 +9,10 @@ import AnalyticsPage from './AnalyticsPage';
 import { useAnalytics } from './useAnalytics';
 import PaymentRedirectPage from './PaymentRedirectPage';
 import PaymentHistoryPage from './PaymentHistoryPage';
+import PayTollsPage from './PayTollsPage';
 import TollApiError from './TollApiError';
 
-const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics', 'Payment History'];
-
+const NAV_ITEMS = ['Dashboard', 'My Vehicles', 'Toll History', 'Alerts', 'Analytics', 'Payments', 'Payment History'];
 
 
 const PAGE_HEADERS = {
@@ -39,6 +39,10 @@ const PAGE_HEADERS = {
     'Pay Toll': {
         title: 'Pay toll',
         subtitle: 'Finish paying on the agency\'s website, then confirm here.',
+    },
+      Payments: {
+        title: 'Pay tolls',
+        subtitle: 'Pay agencies that have joined Tollify without leaving this page.',
     },
         'Payment History': {
         title: 'Payment history',
@@ -264,6 +268,21 @@ export default function Dashboard({
                         toll={tolls.find((t) => t.id === payingTollId)}
                         onMarkPaid={markPaid}
                         onBack={() => setActivePage('Toll History')}
+                    />
+                );
+             case 'Payments':
+                return (
+                    <PayTollsPage
+                        apiBaseUrl={apiBaseUrl}
+                        tolls={tolls}
+                        loading={tollsLoading}
+                        loadError={tollsError}
+                        onReload={reloadTolls}
+                        onPaid={reloadTolls}
+                        onPayExternally={(id) => {
+                            setPayingTollId(id);
+                            setActivePage('Pay Toll');
+                        }}
                     />
                 );
             case 'Payment History':
