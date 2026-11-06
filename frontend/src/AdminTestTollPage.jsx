@@ -8,6 +8,14 @@ const STATUS_OPTIONS = [
   { value: 'paid', label: 'Paid' },
 ];
 
+const SIMULATED_TOLLS = [
+  { agency_name: 'Illinois Tollway', agency_state: 'IL', location: 'I-294 / Touhy Ave', amount: '2.75' },
+  { agency_name: 'Illinois Tollway', agency_state: 'IL', location: 'I-90 / River Road', amount: '3.20' },
+  { agency_name: 'Illinois Tollway', agency_state: 'IL', location: 'I-88 / York Road', amount: '1.90' },
+  { agency_name: 'Illinois Tollway', agency_state: 'IL', location: 'I-355 / Boughton Road', amount: '2.50' },
+  { agency_name: 'Illinois Tollway', agency_state: 'IL', location: 'I-294 / Cermak Road', amount: '3.75' },
+];
+
 // datetime-local wants "YYYY-MM-DDTHH:mm" in local time, no seconds/offset.
 function nowForInput() {
   const d = new Date();
@@ -45,6 +53,8 @@ export default function AdminTestTollPage({ apiBaseUrl = '', users, fetchUser })
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState(null);
+  const [simulating, setSimulating] = useState(false);
+  const [simulationResult, setSimulationResult] = useState('');
 
   const q = query.trim().toLowerCase();
   const filteredUsers = !q
@@ -110,6 +120,45 @@ export default function AdminTestTollPage({ apiBaseUrl = '', users, fetchUser })
       setFormError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleSimulateActivity() {
+    if (!selectedVehicleId || simulating || submitting) return;
+
+    setSimulating(true);
+    setSimulationResult('');
+    setFormError('');
+
+    let count = 0;
+
+    try {
+      for (let i = 0; i < SIMULATED_TOLLS.length; i++) {
+        const sample = SIMULATED_TOLLS[i];
+
+        const timestamp = new Date();
+        timestamp.setDate(timestamp.getDate() - i);
+
+        await createTestToll({
+          vehicle: selectedVehicleId,
+          ...sample,
+          status: 'unpaid',
+          timestamp: timestamp.toISOString(),
+          due_date: null,
+        });
+
+        count++;
+      }
+
+      setSimulationResult(
+        `Successfully generated ${count} simulated toll transactions.`
+      );
+    } catch (error) {
+      setFormError(
+        `Generated ${count} of ${SIMULATED_TOLLS.length} tolls. ${error.message}`
+      );
+    } finally {
+      setSimulating(false);
     }
   }
 
@@ -200,6 +249,7 @@ export default function AdminTestTollPage({ apiBaseUrl = '', users, fetchUser })
             )}
 
             {selectedVehicleId && (
+              <>
               <form onSubmit={handleSubmit} style={{ marginTop: '1rem' }}>
                 {formError && <div className="fm-banner" role="alert">{formError}</div>}
                 {created && (
@@ -305,10 +355,31 @@ export default function AdminTestTollPage({ apiBaseUrl = '', users, fetchUser })
                   </div>
                 </div>
 
-                <button type="submit" className="fm-button fm-button--primary" disabled={submitting}>
-                  {submitting ? 'Sending\u2026' : 'Create test toll'}
-                </button>
+                  <button type="submit" className="fm-button fm-button--primary" disabled={submitting}>
+                    {submitting ? 'Sending…' : 'Create test toll'}
+                  </button>
               </form>
+                  <div style={{ marginTop: '1.5rem' }}>
+                    <h3>Simulate Toll Activity</h3>
+
+                    <p className="page-empty" style={{ padding: 0 }}>
+                      Generate five sample toll transactions for this vehicle.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="fm-button fm-button--primary"
+                      onClick={handleSimulateActivity}
+                      disabled={simulating || submitting}
+                    >
+                      {simulating ? 'Generating tolls…' : 'Simulate Toll Activity'}
+                    </button>
+
+                    {simulationResult && (
+                      <p role="status">{simulationResult}</p>
+                    )}
+                  </div>
+                  </>
             )}
           </>
         )}
