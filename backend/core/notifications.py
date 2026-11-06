@@ -145,7 +145,7 @@ def confirm_toll_paid(toll, confirmed_by=None):
             TollTransaction.objects
             .filter(pk=toll.pk)
             .exclude(status="paid")
-            .update(status="paid")
+            .update(status="paid", paid_at=timezone.now())
         )
         if changed:
             Notification.objects.bulk_create([
@@ -164,6 +164,8 @@ def confirm_toll_paid(toll, confirmed_by=None):
             ])
 
     toll.status = "paid"  # keep the in-memory object in step with the database
+    if changed:
+        toll.refresh_from_db(fields=["paid_at"])
     if not changed:
         return False, False
 

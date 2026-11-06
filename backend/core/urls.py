@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 from . import views
 from .account_views import delete_account
 from .admin_views import AdminUserDetailView, AdminUserListView
+from .payment_views import PayTollsView, PaymentHistoryView, PaymentMethodListView, TokenizeCardView
 from .views import (RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView,
                     FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,
                     FleetTollViewSet, FleetInviteView, AdminCreateTestTollView, AdminTollAgenciesView)
@@ -18,8 +19,8 @@ router.register('fleet/tolls', FleetTollViewSet, basename='fleet-toll')
 
 
 urlpatterns = [
-    path('api/tolls/sync/', SyncTollsView.as_view()),         
-    path('api/', include(router.urls)), 
+    path('api/tolls/sync/', SyncTollsView.as_view()),
+    path('api/', include(router.urls)),
     path("health/", views.health_check, name="health_check"),
     path("auth/register/", RegisterView.as_view(), name="auth_register"),
     path("auth/verify/", views.verify_email, name="verify_email"),
@@ -40,5 +41,9 @@ urlpatterns = [
     path("fleet/invites/", FleetInviteView.as_view(), name="fleet_invites"),
     path("admin/tolls/create-test/", AdminCreateTestTollView.as_view(), name="admin_create_test_toll"),
     path("admin/toll-agencies/", AdminTollAgenciesView.as_view(), name="admin_toll_agencies"),
+    path("payments/methods/", PaymentMethodListView.as_view(), name="payment_methods"),
+    path("payments/tokenize/", TokenizeCardView.as_view(), name="payment_tokenize"),
+    path("payments/pay/", PayTollsView.as_view(), name="payment_pay"),
+    path("payments/history/", PaymentHistoryView.as_view(), name="payment_history"),
 
 ]
