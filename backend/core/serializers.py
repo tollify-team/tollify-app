@@ -7,7 +7,6 @@ from rest_framework import serializers
 from .models import FleetMembership, FleetOrganization, Notification, Profile, TollTransaction, Vehicle
 from django.db.models import Sum
 from .payment_links import payment_url_for
- 
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -158,12 +157,14 @@ class TollTransactionSerializer(serializers.ModelSerializer):
     vehicle_state = serializers.CharField(source='vehicle.state', read_only=True)
     agency_name = serializers.CharField(source='toll_agency.name', read_only=True)
     agency_payment_url = serializers.SerializerMethodField()
+    agency_integrated = serializers.BooleanField(source='toll_agency.is_integrated', read_only=True)
 
     class Meta:
         model = TollTransaction
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
-            'agency_payment_url', 'location', 'amount', 'timestamp', 'due_date', 'status', 'paid_at',
+            'agency_payment_url', 'agency_integrated', 'location', 'amount', 'timestamp', 'due_date', 'status',
+            'paid_at',
         ]
         read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name', 'paid_at']
 
@@ -177,25 +178,27 @@ class NotificationSerializer(serializers.ModelSerializer):
         fields = ['id', 'type', 'message', 'is_read', 'created_at']
         read_only_fields = ['id', 'created_at']
 
+
 class FleetVehicleSerializer(VehicleSerializer):  # VehicleSerializer: your existing one
     owner_name = serializers.SerializerMethodField()
     owner_email = serializers.SerializerMethodField()
- 
+
     class Meta(VehicleSerializer.Meta):
         fields = VehicleSerializer.Meta.fields + ['owner_name', 'owner_email']
- 
+
     def get_owner_name(self, obj):
         full = f'{obj.user.first_name} {obj.user.last_name}'.strip()
         return full or obj.user.get_username()
- 
+
     def get_owner_email(self, obj):
         return obj.user.email
+
 
 class FleetMemberUpdateSerializer(serializers.Serializer):
     first_name = serializers.CharField(required=False, allow_blank=True)
     last_name = serializers.CharField(required=False, allow_blank=True)
     phone = serializers.CharField(required=False, allow_blank=True)
- 
+
     def update(self, instance, validated_data):
         user = instance.user
         if 'first_name' in validated_data:
@@ -203,13 +206,14 @@ class FleetMemberUpdateSerializer(serializers.Serializer):
         if 'last_name' in validated_data:
             user.last_name = validated_data['last_name']
         user.save()
- 
+
         if 'phone' in validated_data:
             profile, _ = Profile.objects.get_or_create(user=user)
             profile.phone = validated_data['phone']
             profile.save()
- 
+
         return instance
+
 
 class FleetMemberSerializer(serializers.Serializer):
     id = serializers.IntegerField(source='user.id')
@@ -220,25 +224,26 @@ class FleetMemberSerializer(serializers.Serializer):
     role = serializers.CharField()
     vehicle_count = serializers.SerializerMethodField()
     toll_total = serializers.SerializerMethodField()
- 
+
     def get_phone(self, obj):
         profile = getattr(obj.user, 'profile', None)
         return profile.phone if profile else ''
- 
+
     def get_vehicle_count(self, obj):
         return obj.user.vehicles.count()
- 
+
     def get_toll_total(self, obj):
         total = TollTransaction.objects.filter(vehicle__user=obj.user).aggregate(
             total=Sum('amount')
         )['total']
         return float(total or 0)
 
+
 class FleetInviteCreateSerializer(serializers.Serializer):
     emails = serializers.ListField(
         child=serializers.EmailField(), allow_empty=False, max_length=25
     )
- 
+
     def validate_emails(self, value):
         seen = set()
         cleaned = []
@@ -251,19 +256,20 @@ class FleetInviteCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError('Enter at least one email.')
         return cleaned
 
+
 from decimal import Decimal
- 
+
 from rest_framework import serializers
- 
+
 from .models import TollAgency, TollTransaction, Vehicle
- 
- 
+
+
 class TollAgencySerializer(serializers.ModelSerializer):
     class Meta:
         model = TollAgency
         fields = ['id', 'name', 'state']
- 
- 
+
+
 class AdminCreateTollSerializer(serializers.Serializer):
     vehicle = serializers.PrimaryKeyRelatedField(queryset=Vehicle.objects.all())
     agency_name = serializers.CharField(max_length=150)
