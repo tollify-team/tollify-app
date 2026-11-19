@@ -150,11 +150,28 @@ async function getCsrfToken(apiBaseUrl) {
   return data.csrfToken;
 }
 
+// Turns the server's answer to POST .../report/ into a message for the dialog.
+function reportErrorMessage(status, data) {
+  if (status === 401 || status === 403) {
+    return 'You don\u2019t have permission to report this toll. Try logging in again.';
+  }
+  if (status === 404) return 'We could not find that toll.';
+  if (status === 409) {
+    return (data && data.error) || 'This toll already has an open report.';
+  }
+  if (status === 400) {
+    const first = data && Object.values(data).flat()[0];
+    return typeof first === 'string' ? first : 'Please check your report and try again.';
+  }
+  return 'Could not send your report. Please try again.';
+}
+
 const NOTIFICATION_TITLES = {
   payment_due: 'Payment due soon',
   payment_overdue: 'Payment overdue',
   payment_confirmed: 'Payment confirmed',
   new_toll: 'New toll detected',
+  dispute_update: 'Toll report update',
 };
 
 function formatNotification(n) {
@@ -273,6 +290,34 @@ export function useTolls(apiBaseUrl = '') {
     await load();
     return data;
   }, [apiBaseUrl, load]);
+
+  // Tell Tollify a toll looks wrong. Resolves with the new report; throws an
+  // Error with a readable message otherwise.
+  const reportToll = useCallback(async (id, payload) => {
+    const csrfToken = await getCsrfToken(apiBaseUrl);
+    const response = await fetch(`${apiBaseUrl}/api/tolls/${id}/report/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(reportErrorMessage(response.status, data));
+
+    // Show the "Reported" badge right away, without the page's loading state.
+    setTolls((list) => list.map((t) => (t.id === id ? { ...t, dispute_status: 'open' } : t)));
+
+    // The server also created an in-app alert; refresh alerts quietly.
+    fetchJson(apiBaseUrl, '/notifications/')
+      .then((notifData) => {
+        const list = Array.isArray(notifData) ? notifData : notifData?.results;
+        if (Array.isArray(list)) setAlerts(list.map(formatNotification));
+      })
+      .catch(() => {});
+
+    return data;
+  }, [apiBaseUrl]);
+
   return {
     tolls,
     alerts,
@@ -283,5 +328,6 @@ export function useTolls(apiBaseUrl = '') {
     syncing,
     syncError,
     markPaid,
+    reportToll,
   };
-}
+}

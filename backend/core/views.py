@@ -3,6 +3,7 @@ import json
 
 from .mock_toll_api import generate_mock_events
 from .notifications import confirm_toll_paid, notify_new_tolls
+from .disputes import DisputeAlreadyOpen, open_dispute
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
@@ -39,6 +40,8 @@ from .emails import (
 )
 from .models import Notification, TollAgency, TollTransaction, Vehicle
 from .serializers import (
+    TollDisputeCreateSerializer,
+    TollDisputeSerializer,
     NotificationSerializer,
     RegisterSerializer,
     TollTransactionSerializer,
@@ -87,8 +90,15 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             TollTransaction.objects
             .filter(vehicle__user=self.request.user)
             .select_related('vehicle', 'toll_agency')
+            .prefetch_related('disputes')
             .order_by('-timestamp')
         )
+
+    @action(detail=True, methods=['post'], url_path='report')
+    def report(self, request, pk=None):
+        # POST /api/tolls/<id>/report/  {reason, description}
+        return _report_toll(request, self.get_object())
+
     @action(detail=True, methods=['post'], url_path='mark-paid')
     def mark_paid(self, request, pk=None):
         toll = self.get_object()  # 404s unless the toll belongs to this user
@@ -742,8 +752,15 @@ class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
         return (
             TollTransaction.objects.filter(vehicle__user__fleet_memberships__fleet=fleet)
             .select_related('vehicle', 'toll_agency')
+            .prefetch_related('disputes')
             .order_by('-timestamp')
         )
+
+    @action(detail=True, methods=['post'], url_path='report')
+    def report(self, request, pk=None):
+        # POST /api/fleet/tolls/<id>/report/  - a manager flags any toll in the fleet.
+        # get_object() 404s for tolls outside this manager's fleet.
+        return _report_toll(request, self.get_object())
 
     @action(detail=True, methods=['post'], url_path='mark-paid')
     def mark_paid(self, request, pk=None):
@@ -760,3 +777,47 @@ class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
         data = dict(self.get_serializer(toll).data)
         data['receipt_emailed'] = receipt_sent
         return Response(data)
+
+
+##############################
+######## TOLL REPORTS ########
+##############################
+
+def _report_toll(request, toll):
+    """Shared by the driver and fleet-manager report endpoints. The caller has
+    already proven (via get_object) that this person may see this toll."""
+    serializer = TollDisputeCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        dispute = open_dispute(
+            toll, request.user,
+            serializer.validated_data['reason'], serializer.validated_data['description'],
+        )
+    except DisputeAlreadyOpen:
+        return Response(
+            {"error": "This toll already has an open report. We'll email you when an admin decides it."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response(TollDisputeSerializer(dispute).data, status=status.HTTP_201_CREATED)
+
+
+class DisputeListView(generics.ListAPIView):
+    """GET /api/disputes/ - reports you filed. A fleet manager also sees the
+    reports filed on any toll in their fleet."""
+    serializer_class = TollDisputeSerializer
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        from django.db.models import Q
+        from .models import TollDispute
+        user = self.request.user
+        q = Q(reporter=user)
+        if IsFleetManager().has_permission(self.request, self):
+            q |= Q(toll__vehicle__user__fleet_memberships__fleet=_managed_fleet(self.request))
+        return (
+            TollDispute.objects.filter(q).distinct()
+            .select_related('toll', 'toll__vehicle', 'toll__toll_agency')
+            .order_by('-created_at', '-id')
+        )

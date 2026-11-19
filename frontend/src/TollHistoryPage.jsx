@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import ReportTollModal from './ReportTollModal';
+import './Disputes.css';
 export default function TollHistoryPage({
   tolls,
   vehicles,
@@ -9,9 +11,11 @@ export default function TollHistoryPage({
   syncing,
   syncError,
   onPay,
+  onReport,
 }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [vehicleFilter, setVehicleFilter] = useState('all');
+  const [reporting, setReporting] = useState(null); // the toll being reported
 
   const filteredTolls = tolls.filter((toll) => {
     const matchesStatus =
@@ -209,7 +213,7 @@ export default function TollHistoryPage({
                         {status}
                       </span>
                     </td>
-                                        <td>
+                    <td className="toll-actions">
                       {toll.status !== 'paid' && (
                         <button
                           type="button"
@@ -219,6 +223,28 @@ export default function TollHistoryPage({
                           Pay
                         </button>
                       )}
+                      {onReport && toll.dispute_status === 'open' && (
+                        <span className="status-badge status-reported">
+                          Reported
+                        </span>
+                      )}
+                      {onReport && toll.dispute_status !== 'open' && (
+                        <>
+                          {toll.dispute_status === 'resolved' && (
+                            <span className="report-note">Report resolved</span>
+                          )}
+                          {toll.dispute_status === 'rejected' && (
+                            <span className="report-note">Report closed</span>
+                          )}
+                          <button
+                            type="button"
+                            className="text-button report-link"
+                            onClick={() => setReporting(toll)}
+                          >
+                            Report
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );
@@ -226,6 +252,14 @@ export default function TollHistoryPage({
             </tbody>
           </table>
         </div>
+      )}
+
+      {reporting && onReport && (
+        <ReportTollModal
+          toll={reporting}
+          onSubmit={(payload) => onReport(reporting.id, payload)}
+          onClose={() => setReporting(null)}
+        />
       )}
     </div>
   );

@@ -155,6 +155,22 @@ async function getCsrfToken(apiBaseUrl) {
   return data.csrfToken;
 }
 
+// Turns the server's answer to POST .../report/ into a message for the dialog.
+function reportErrorMessage(status, data) {
+  if (status === 401 || status === 403) {
+    return 'You don\u2019t have permission to report this toll. Try logging in again.';
+  }
+  if (status === 404) return 'We could not find that toll.';
+  if (status === 409) {
+    return (data && data.error) || 'This toll already has an open report.';
+  }
+  if (status === 400) {
+    const first = data && Object.values(data).flat()[0];
+    return typeof first === 'string' ? first : 'Please check your report and try again.';
+  }
+  return 'Could not send your report. Please try again.';
+}
+
 /** Every toll across the fleet - not just the manager's own. Shape
  * matches your existing TollTransactionSerializer, so TollHistoryPage
  * works unmodified when fed this instead of the personal-scoped hook. */
@@ -234,5 +250,21 @@ export function useFleetTolls(apiBaseUrl = '') {
     return data;
   }, [apiBaseUrl]);
 
-  return { tolls, loading, loadError, reload, markPaid };
-}
+  // A fleet manager telling Tollify that a toll on any fleet vehicle looks wrong.
+  const reportToll = useCallback(async (id, payload) => {
+    const csrfToken = await getCsrfToken(apiBaseUrl);
+    const response = await fetch(`${apiBaseUrl}/api/fleet/tolls/${id}/report/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(reportErrorMessage(response.status, data));
+
+    setTolls((list) => list.map((t) => (t.id === id ? { ...t, dispute_status: 'open' } : t)));
+    return data;
+  }, [apiBaseUrl]);
+
+  return { tolls, loading, loadError, reload, markPaid, reportToll };
+}

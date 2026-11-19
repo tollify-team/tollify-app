@@ -140,6 +140,7 @@ export default function FleetDashboard({
     loadError: tollsError,
     reload: reloadTolls,
     markPaid: markFleetTollPaid,
+    reportToll: reportFleetToll,
   } = useFleetTolls(apiBaseUrl);
 
   // Alerts stay on the existing personal-scoped hook (unchanged scope -
@@ -577,6 +578,7 @@ export default function FleetDashboard({
               setPayingTollId(id);
               setActivePage('Pay Toll');
             }}
+            onReport={reportFleetToll}
           />
         );
 
@@ -742,4 +744,4 @@ export default function FleetDashboard({
       </main>
     </div>
   );
-}
+}

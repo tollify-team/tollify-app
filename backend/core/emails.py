@@ -297,3 +297,62 @@ def send_checkout_receipt_email(user, payment, tolls):
         "money was charged.\n\n"
         "- Tollify",
     )
+
+# ---------------------------------------------------------------------------
+# Toll reports (disputes)
+# ---------------------------------------------------------------------------
+
+def _dispute_toll_block(dispute):
+    toll = dispute.toll
+    return (
+        f"  Toll:      #{toll.pk} - {toll.location} ({toll.toll_agency.name})\n"
+        f"  Vehicle:   {toll.vehicle.license_plate} ({toll.vehicle.state})\n"
+        f"  Amount:    ${toll.amount:.2f}\n"
+        f"  Reason:    {dispute.get_reason_display()}\n"
+    )
+
+
+def send_dispute_received_email(user, dispute):
+    """Confirms to the reporter that Tollify has their report."""
+    note = f"\nWhat you told us:\n  {dispute.description}\n" if dispute.description else ""
+    return send_email(
+        user.email,
+        "We received your toll report",
+        f"Hi {user.first_name or 'there'},\n\n"
+        "Thanks for flagging a toll that looks wrong. A Tollify admin will "
+        "review it and we'll email you the outcome.\n\n"
+        f"{_dispute_toll_block(dispute)}{note}\n"
+        "You don't need to do anything else. Reminders for this toll are "
+        "paused while the report is open.\n\n"
+        "- Tollify",
+    )
+
+
+def send_dispute_admin_alert_email(admin, dispute):
+    """Tells an admin there is a new report waiting in their queue."""
+    who = dispute.reporter.get_full_name().strip() or dispute.reporter.email or dispute.reporter.get_username()
+    note = f"\nReporter's note:\n  {dispute.description}\n" if dispute.description else ""
+    return send_email(
+        admin.email,
+        "New toll report to review",
+        f"Hi {admin.first_name or 'there'},\n\n"
+        f"{who} reported a toll:\n\n"
+        f"{_dispute_toll_block(dispute)}{note}\n"
+        f"Review it in the admin dashboard (Reports): {settings.FRONTEND_URL}\n\n"
+        "- Tollify",
+    )
+
+
+def send_dispute_update_email(user, dispute):
+    """Tells the reporter how an admin decided their report."""
+    outcome = "resolved" if dispute.status == "resolved" else "closed without changes"
+    return send_email(
+        user.email,
+        f"Your toll report was {outcome}",
+        f"Hi {user.first_name or 'there'},\n\n"
+        f"A Tollify admin reviewed your report and marked it {outcome}.\n\n"
+        f"{_dispute_toll_block(dispute)}\n"
+        f"Admin response:\n  {dispute.admin_response}\n\n"
+        f"See your tolls at {settings.FRONTEND_URL}\n\n"
+        "- Tollify",
+    )
