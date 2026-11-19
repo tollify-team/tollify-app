@@ -267,3 +267,33 @@ def send_fleet_invite_email(fleet, to):
         f"this link:\n\n{link}\n\n"
         "— Tollify",
     )
+
+def send_checkout_receipt_email(user, payment, tolls):
+    """Receipt for a payment made in Tollify's own checkout (core/payments.py).
+    One email per agency payment. Never raises (send_email swallows errors)."""
+    if not user.email:
+        return False
+    agency = payment.toll_agency.name
+    lines = "".join(
+        f"  - {t.vehicle.license_plate} ({t.vehicle.state}), {t.location}: ${t.amount:.2f}\n"
+        for t in tolls
+    )
+    card = f"{payment.card_brand} ending in {payment.card_last4}".strip()
+    paid_on = timezone.localtime(payment.created_at).strftime("%B %d, %Y at %H:%M UTC")
+    return send_email(
+        user.email,
+        "Payment confirmed",
+        f"Hi {user.first_name or 'there'},\n\n"
+        f"Your ${payment.amount:.2f} payment to {agency} went through.\n\n"
+        "RECEIPT\n"
+        f"  Reference:  {payment.reference}\n"
+        f"  Agency:     {agency}\n"
+        f"  Paid with:  {card}\n"
+        f"  Paid on:    {paid_on}\n"
+        f"  Total:      ${payment.amount:.2f}\n\n"
+        "Tolls paid:\n"
+        f"{lines}\n"
+        "This is a demo payment: Tollify's checkout is a simulation, so no real "
+        "money was charged.\n\n"
+        "- Tollify",
+    )

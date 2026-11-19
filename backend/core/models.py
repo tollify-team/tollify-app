@@ -7,7 +7,6 @@ import secrets
 from datetime import timedelta
 
 
-
 class Profile(models.Model):
     ROLE_CHOICES = [
         ('individual', 'Individual'),
@@ -31,6 +30,7 @@ class Vehicle(models.Model):
         MOTORCYCLE = 'motorcycle', 'Motorcycle'
         RV = 'rv', 'RV or motorhome'
         TRUCK = 'truck', 'Commercial truck'
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='vehicles')
     license_plate = models.CharField(max_length=15)
     state = models.CharField(max_length=2)
@@ -54,9 +54,44 @@ class TollAgency(models.Model):
     name = models.CharField(max_length=150)
     state = models.CharField(max_length=2)
     contact_info = models.CharField(max_length=255, blank=True)
+    # True = drivers can pay this agency inside Tollify (the Pay Tolls page).
+    # False = the page hands them off to the agency's own website instead.
+    is_integrated = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
+
+
+class Payment(models.Model):
+    """One charge to ONE agency. Paying tolls for two agencies in a single
+    checkout creates two Payment rows, so one can succeed while the other fails.
+
+    Only safe details live here (brand, last4). Full card numbers and CVCs are
+    never stored anywhere in Tollify."""
+    STATUS_CHOICES = [
+        ('succeeded', 'Succeeded'),
+        ('failed', 'Failed'),
+    ]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='payments')
+    toll_agency = models.ForeignKey(TollAgency, on_delete=models.PROTECT, related_name='payments')
+    amount = models.DecimalField(max_digits=9, decimal_places=2)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+    reference = models.CharField(max_length=30, unique=True)
+    # Sent by the browser once per checkout attempt. A retry with the same key
+    # returns the original result instead of charging twice.
+    idempotency_key = models.CharField(max_length=64)
+    card_brand = models.CharField(max_length=20, blank=True)
+    card_last4 = models.CharField(max_length=4, blank=True)
+    error = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ('user', 'idempotency_key', 'toll_agency')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.reference} {self.amount} ({self.status})'
 
 
 class TollTransaction(models.Model):
@@ -75,6 +110,10 @@ class TollTransaction(models.Model):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
     paid_at = models.DateTimeField(null=True, blank=True)
+    # Set when the toll was paid through Tollify's own checkout.
+    payment = models.ForeignKey(
+        Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name='tolls'
+    )
 
     def save(self, *args, **kwargs):
         if self.due_date is None and self.timestamp:
@@ -124,6 +163,8 @@ class PaymentMethod(models.Model):
     provider = models.CharField(max_length=50, blank=True)
     last4 = models.CharField(max_length=4)
     is_default = models.BooleanField(default=False)
+    exp_month = models.PositiveSmallIntegerField(null=True, blank=True)
+    exp_year = models.PositiveSmallIntegerField(null=True, blank=True)
 
     def __str__(self):
         return f'{self.type} ending in {self.last4}'
@@ -133,7 +174,7 @@ class FleetOrganization(models.Model):
     name = models.CharField(max_length=150)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='owned_fleets')
     join_code = models.CharField(max_length=8, unique=True, editable=False, blank=True)
- 
+
     def save(self, *args, **kwargs):
         if not self.join_code:
             for _ in range(5):
