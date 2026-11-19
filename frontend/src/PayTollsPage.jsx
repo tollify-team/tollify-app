@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './PayTollsPage.css';
 import { usePayments } from './usePayments';
+import { useFleetPayRequests } from './useFleetPayRequests';
 
 /**
  * Pay tolls without leaving Tollify.
@@ -14,6 +15,14 @@ import { usePayments } from './usePayments';
  *   tolls, loading, loadError, onReload   from useTolls
  *   onPaid()                              called after a payment goes through (reload tolls)
  *   onPayExternally(tollId)               optional; opens the redirect-based payment page
+ *
+ * Optional props for fleets (FleetPayTollsPage sets the manager ones):
+ *   scopeControl      node shown in the header, e.g. a "Paying for" dropdown
+ *   scopeKey          when this changes, the toll selection is cleared
+ *   showOwner         show who each toll belongs to (needs toll.owner_name)
+ *   emptyTitle/Text   copy for the "nothing to pay" state
+ *   allowManagerRequests  default true. Fleet drivers get "Ask manager to pay"
+ *                     buttons; pass false for managers, who pay directly
  */
 
 const STEPS = [
@@ -227,9 +236,16 @@ export default function PayTollsPage({
   onReload,
   onPaid,
   onPayExternally,
+  scopeControl = null,
+  scopeKey,
+  showOwner = false,
+  emptyTitle = 'You\u2019re all paid up',
+  emptyText = 'New tolls show up here as soon as they post to your vehicles.',
+  allowManagerRequests = true,
 }) {
   const { methods, methodsLoading, methodsError, tokenizeCard, payTolls } =
     usePayments(apiBaseUrl);
+  const { fleet: memberFleet, requestPay } = useFleetPayRequests(apiBaseUrl, allowManagerRequests);
 
   const [step, setStep] = useState('select');
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -242,6 +258,17 @@ export default function PayTollsPage({
   const [submitError, setSubmitError] = useState('');
   const [results, setResults] = useState([]);
   const [attemptKey, setAttemptKey] = useState('');
+  const [requestStatus, setRequestStatus] = useState({}); // tollId -> 'sending' | 'sent'
+  const [requestError, setRequestError] = useState('');
+  const [requestNotice, setRequestNotice] = useState('');
+
+  // Changing who you're paying for starts a fresh selection. Adjusting state
+  // while rendering (guarded by a comparison) avoids an effect and an extra paint.
+  const [seenScopeKey, setSeenScopeKey] = useState(scopeKey);
+  if (scopeKey !== seenScopeKey) {
+    setSeenScopeKey(scopeKey);
+    setSelectedIds(new Set());
+  }
 
   const headingRef = useRef(null);
   const previousStep = useRef(step);
@@ -319,7 +346,72 @@ export default function PayTollsPage({
   const choice = hasSavedMethods ? methodChoice ?? defaultChoice : 'new';
   const usingNewCard = choice === 'new';
 
+  const canRequest = Boolean(memberFleet);
+  const managerLabel = memberFleet?.manager_name || 'your fleet manager';
+
+  function requestState(toll) {
+    if (requestStatus[toll.id]) return requestStatus[toll.id];
+    return toll.pay_requested_at ? 'sent' : 'idle';
+  }
+
+  const idleRequestTolls = canRequest ? outstanding.filter((t) => requestState(t) === 'idle') : [];
+
   /* ------------------------------- handlers ------------------------------- */
+
+  async function handleRequest(list) {
+    const fresh = list.filter((t) => requestState(t) === 'idle');
+    if (fresh.length === 0) return;
+
+    setRequestError('');
+    setRequestNotice('');
+    setRequestStatus((prev) => {
+      const next = { ...prev };
+      fresh.forEach((t) => {
+        next[t.id] = 'sending';
+      });
+      return next;
+    });
+
+    try {
+      await requestPay(fresh.map((t) => t.id));
+      setRequestStatus((prev) => {
+        const next = { ...prev };
+        fresh.forEach((t) => {
+          next[t.id] = 'sent';
+        });
+        return next;
+      });
+      setRequestNotice(
+        `Request sent to ${managerLabel} for ${plural(fresh.length, 'toll', 'tolls')}.`
+      );
+    } catch (err) {
+      setRequestStatus((prev) => {
+        const next = { ...prev };
+        fresh.forEach((t) => {
+          delete next[t.id];
+        });
+        return next;
+      });
+      setRequestError(err.message);
+    }
+  }
+
+  function renderRequestButton(toll) {
+    if (!canRequest) return null;
+    const state = requestState(toll);
+    if (state === 'sent') return <span className="pt-requested">Requested</span>;
+    return (
+      <button
+        type="button"
+        className="pt-button pt-button--quiet"
+        onClick={() => handleRequest([toll])}
+        disabled={state === 'sending'}
+        aria-label={`Ask ${managerLabel} to pay the ${money(toCents(toll.amount))} toll at ${toll.location}`}
+      >
+        {state === 'sending' ? 'Sending\u2026' : 'Ask manager to pay'}
+      </button>
+    );
+  }
 
   function toggleToll(id) {
     setSelectedIds((prev) => {
@@ -425,15 +517,31 @@ export default function PayTollsPage({
   function renderSelect() {
     if (outstanding.length === 0) {
       return (
-        <div className="toll-section pt-empty">
-          <span className="pt-empty__icon" aria-hidden="true">
-            &#10003;
-          </span>
-          <h2 ref={headingRef} tabIndex={-1}>
-            You&rsquo;re all paid up
-          </h2>
-          <p>New tolls show up here as soon as they post to your vehicles.</p>
-        </div>
+        <>
+          {scopeControl && (
+            <div className="pt-step-head">
+              <div>
+                <h2 ref={headingRef} tabIndex={-1}>
+                  Choose tolls to pay
+                </h2>
+              </div>
+              <div className="pt-step-head__tools">{scopeControl}</div>
+            </div>
+          )}
+          <div className="toll-section pt-empty">
+            <span className="pt-empty__icon" aria-hidden="true">
+              &#10003;
+            </span>
+            {scopeControl ? (
+              <h3>{emptyTitle}</h3>
+            ) : (
+              <h2 ref={headingRef} tabIndex={-1}>
+                {emptyTitle}
+              </h2>
+            )}
+            <p>{emptyText}</p>
+          </div>
+        </>
       );
     }
 
@@ -448,22 +556,53 @@ export default function PayTollsPage({
               Pay agencies that have joined Tollify without leaving this page.
             </p>
           </div>
-          {payableGroups.length > 0 && (
-            <div className="pt-toolbar">
-              <button type="button" className="text-button" onClick={selectAllPayable}>
-                Select all
-              </button>
+          <div className="pt-step-head__tools">
+            {scopeControl}
+            {payableGroups.length > 0 && (
+              <div className="pt-toolbar">
+                <button type="button" className="text-button" onClick={selectAllPayable}>
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={clearSelection}
+                  disabled={selectedCount === 0}
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {canRequest && (
+          <div className="pt-request-bar">
+            <p>
+              Want your fleet to cover a toll? Ask {managerLabel} to pay it and they&rsquo;ll get an
+              email.
+            </p>
+            {idleRequestTolls.length > 0 && (
               <button
                 type="button"
-                className="text-button"
-                onClick={clearSelection}
-                disabled={selectedCount === 0}
+                className="pt-button pt-button--quiet"
+                onClick={() => handleRequest(idleRequestTolls)}
               >
-                Clear
+                {`Ask ${managerLabel} to pay all ${idleRequestTolls.length}`}
               </button>
-            </div>
-          )}
-        </div>
+            )}
+            {requestNotice && (
+              <p className="pt-request-bar__notice" role="status">
+                {requestNotice}
+              </p>
+            )}
+            {requestError && (
+              <p className="pt-request-bar__error" role="alert">
+                {requestError}
+              </p>
+            )}
+          </div>
+        )}
 
         <section className="stat-grid pt-stats">
           <article className="stat-card">
@@ -539,8 +678,14 @@ export default function PayTollsPage({
                       <th>Date</th>
                       <th>Location</th>
                       <th>Vehicle</th>
+                      {showOwner && <th>Owner</th>}
                       <th>Due</th>
                       <th>Amount</th>
+                      {canRequest && (
+                        <th>
+                          <span className="pt-sr-only">Ask your manager</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -567,6 +712,11 @@ export default function PayTollsPage({
                             <strong>{toll.vehicle_plate}</strong>
                             <span>{toll.vehicle_state}</span>
                           </td>
+                          {showOwner && (
+                            <td>
+                              <strong>{toll.owner_name || 'Unknown member'}</strong>
+                            </td>
+                          )}
                           <td className={due ? `pt-due pt-due--${due.tone}` : 'pt-due'}>
                             {due ? (
                               <>
@@ -578,6 +728,7 @@ export default function PayTollsPage({
                             )}
                           </td>
                           <td className="toll-amount">{money(toCents(toll.amount))}</td>
+                          {canRequest && <td className="pt-request-cell">{renderRequestButton(toll)}</td>}
                         </tr>
                       );
                     })}
@@ -612,7 +763,10 @@ export default function PayTollsPage({
                     <li key={toll.id}>
                       <span className="pt-external-list__what">
                         {toll.location}
-                        <span>{toll.vehicle_plate}</span>
+                        <span>
+                          {toll.vehicle_plate}
+                          {showOwner && toll.owner_name ? `, ${toll.owner_name}` : ''}
+                        </span>
                       </span>
                       <strong>{money(toCents(toll.amount))}</strong>
                       {onPayExternally && (
@@ -624,6 +778,7 @@ export default function PayTollsPage({
                           Pay on agency site
                         </button>
                       )}
+                      {renderRequestButton(toll)}
                     </li>
                   ))}
                 </ul>
@@ -849,7 +1004,10 @@ export default function PayTollsPage({
                     <li key={toll.id}>
                       <span>
                         {toll.location}
-                        <span>{toll.vehicle_plate}</span>
+                        <span>
+                          {toll.vehicle_plate}
+                          {showOwner && toll.owner_name ? `, ${toll.owner_name}` : ''}
+                        </span>
                       </span>
                       <span>{money(toCents(toll.amount))}</span>
                     </li>

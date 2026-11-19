@@ -6,29 +6,31 @@ import FleetVehiclesPage from './FleetVehiclesPage';
 import TollHistoryPage from './TollHistoryPage';
 import FleetMembersPage from './FleetMembersPage';
 import FleetAnalyticsPage from './FleetAnalyticsPage';
-import FleetSettingsPage from './FleetSettingsPage';
-import PaymentRedirectPage from './PaymentRedirectPage';
+import FleetPayTollsPage from './FleetPayTollsPage';
 
 import { useTolls } from './useTolls';
-import { useFleetVehicles } from './useFleetVehicles.js';
+import { useFleetVehicles } from './useFleetVehicles';
 import { useFleetTolls } from './useFleetTolls';
 import { useFleetMembers } from './useFleetMembers';
 import { useFleetAnalytics } from './useFleetAnalytics';
 import { useFleetJoinCode } from './useFleetJoinCode';
 import { useFleetInvites } from './useFleetInvites';
 
-import TollApiError from './TollApiError';
-
 const NAV_ITEMS = [
   'Dashboard',
   'My Vehicles',
   'Toll History',
+  'Payments',
   'Alerts',
   'Analytics',
   'Members',
 ];
 
 const PAGE_HEADERS = {
+  Payments: {
+    title: 'Pay tolls',
+    subtitle: 'Pay for yourself, one member, or everyone in your fleet.',
+  },
   'My Vehicles': {
     title: 'Fleet vehicles',
     subtitle: 'Add and manage the vehicles in your fleet.',
@@ -51,11 +53,7 @@ const PAGE_HEADERS = {
   },
   Settings: {
     title: 'Settings',
-    subtitle: 'Review your account and fleet details.',
-  },
-  'Pay Toll': {
-    title: 'Pay toll',
-    subtitle: "Finish paying on the agency's website, then confirm here.",
+    subtitle: 'Review your fleet account details.',
   },
 };
 
@@ -110,6 +108,20 @@ function AlertList({ items, loading, loadError }) {
   );
 }
 
+function ComingSoonPage({ name }) {
+  return (
+    <div className="toll-section">
+      <div className="section-heading">
+        <h2>Coming soon</h2>
+      </div>
+
+      <p className="page-empty">
+        {name} isn't available yet. We're still working on it.
+      </p>
+    </div>
+  );
+}
+
 export default function FleetDashboard({
   user,
   onLogout,
@@ -120,7 +132,6 @@ export default function FleetDashboard({
   const [activePage, setActivePage] = useState('Dashboard');
   const [vehicleFilter, setVehicleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [payingTollId, setPayingTollId] = useState(null);
 
   const firstName = user?.first_name || 'Manager';
 
@@ -139,7 +150,6 @@ export default function FleetDashboard({
     loading: tollsLoading,
     loadError: tollsError,
     reload: reloadTolls,
-    markPaid: markFleetTollPaid,
   } = useFleetTolls(apiBaseUrl);
 
   // Alerts stay on the existing personal-scoped hook (unchanged scope -
@@ -253,14 +263,9 @@ export default function FleetDashboard({
 
     if (vehiclesError || tollsError) {
       return (
-        <TollApiError
-          message={vehiclesError || tollsError}
-          onRetry={() => {
-            reloadVehicles();
-            reloadTolls();
-          }}
-          retrying={vehiclesLoading || tollsLoading}
-        />
+        <p className="page-empty" role="alert">
+          {vehiclesError || tollsError}
+        </p>
       );
     }
 
@@ -573,20 +578,25 @@ export default function FleetDashboard({
             loading={tollsLoading}
             loadError={tollsError}
             onReload={reloadTolls}
-            onPay={(id) => {
-              setPayingTollId(id);
-              setActivePage('Pay Toll');
-            }}
           />
         );
 
-      case 'Pay Toll':
+      case 'Payments':
         return (
-          <PaymentRedirectPage
-            toll={tolls.find((t) => t.id === payingTollId)}
-            onMarkPaid={markFleetTollPaid}
-            onBack={() => setActivePage('Toll History')}
-            receiptMessage="A receipt has been emailed."
+          <FleetPayTollsPage
+            apiBaseUrl={apiBaseUrl}
+            user={user}
+            tolls={tolls}
+            vehicles={vehicles}
+            members={fleetMembers.members}
+            loading={tollsLoading || vehiclesLoading || fleetMembers.loading}
+            loadError={tollsError || vehiclesError || fleetMembers.loadError}
+            onReload={() => {
+              reloadTolls();
+              reloadVehicles();
+              fleetMembers.reload();
+            }}
+            onPaid={reloadTolls}
           />
         );
 
@@ -617,7 +627,7 @@ export default function FleetDashboard({
         return <FleetMembersPage dashboard={fleetMembers} joinCode={fleetJoinCode} invites={fleetInvites} />;
 
       case 'Settings':
-        return <FleetSettingsPage user={user} joinCode={fleetJoinCode} />;
+        return <ComingSoonPage name="Settings" />;
 
       default:
         return renderFleetOverview();

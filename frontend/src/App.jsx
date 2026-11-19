@@ -4,12 +4,23 @@ import AuthPage from './AuthPage';
 import Dashboard from './Dashboard';
 import FleetDashboard from './FleetDashboard';
 import AdminDashboard from './AdminDashboard';
+import PasswordResetPage from './PasswordResetPage';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 ).replace(/\/+$/, '');
 
+// Forgot-password screens: /password-reset, or the emailed link's ?reset_uid&reset_token.
+function readResetRoute() {
+  const q = new URLSearchParams(window.location.search);
+  const uid = q.get('reset_uid');
+  const token = q.get('reset_token');
+  const onResetPath = window.location.pathname.replace(/\/+$/, '') === '/password-reset';
+  return uid && token ? { uid, token } : onResetPath ? { uid: '', token: '' } : null;
+}
+
 function App() {
+  const resetRoute = readResetRoute();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState('');
@@ -125,6 +136,10 @@ function App() {
         </button>
       </main>
     );
+  }
+
+  if (!user && resetRoute) {
+    return <PasswordResetPage apiBaseUrl={API_BASE_URL} uid={resetRoute.uid} token={resetRoute.token} />;
   }
 
   if (!user) {
