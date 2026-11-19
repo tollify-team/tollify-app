@@ -3,11 +3,12 @@ from rest_framework.routers import SimpleRouter
 
 from . import views
 from .account_views import delete_account
-from .admin_views import AdminUserDetailView, AdminUserListView
+from .admin_views import AdminDisputeDetailView, AdminDisputeListView, AdminUserDetailView, AdminUserListView
 from .payment_views import PayTollsView, PaymentHistoryView, PaymentMethodListView, TokenizeCardView
 from .views import (RegisterView, VehicleViewSet, TollTransactionViewSet, NotificationViewSet, SpendingAnalyticsView,
                     FleetMemberViewSet, FleetVehicleViewSet, FleetAnalyticsView, fleet_info, SyncTollsView,
-                    FleetTollViewSet, FleetInviteView, AdminCreateTestTollView, AdminTollAgenciesView)
+                    FleetTollViewSet, FleetInviteView, AdminCreateTestTollView, AdminTollAgenciesView,
+                    DisputeListView)
 
 router = SimpleRouter()
 router.register('vehicles', VehicleViewSet, basename='vehicle')
@@ -45,5 +46,8 @@ urlpatterns = [
     path("payments/tokenize/", TokenizeCardView.as_view(), name="payment_tokenize"),
     path("payments/pay/", PayTollsView.as_view(), name="payment_pay"),
     path("payments/history/", PaymentHistoryView.as_view(), name="payment_history"),
+    path("disputes/", DisputeListView.as_view(), name="dispute_list"),
+    path("admin/disputes/", AdminDisputeListView.as_view(), name="admin_dispute_list"),
+    path("admin/disputes/<int:pk>/", AdminDisputeDetailView.as_view(), name="admin_dispute_detail"),
 
-]
+]

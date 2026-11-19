@@ -4,8 +4,10 @@ import './AdminDashboard.css';
 
 import { useAdminUsers } from './useAdminUsers';
 import AdminTestTollPage from './AdminTestTollPage';
+import AdminDisputesPage from './AdminDisputesPage';
+import { useAdminDisputes } from './useAdminDisputes';
 
-const NAV_ITEMS = ['Users', 'Send test toll'];
+const NAV_ITEMS = ['Users', 'Reports', 'Send test toll'];
 
 const ROLE_LABELS = {
   individual: 'Individual',
@@ -333,6 +335,7 @@ export default function AdminDashboard({
 }) {
   const { users, loading, loadError, reload, fetchUser, deleteUser } =
     useAdminUsers(apiBaseUrl);
+  const disputes = useAdminDisputes(apiBaseUrl);
 
   const [activePage, setActivePage] = useState('Users');
   const [selectedId, setSelectedId] = useState(null);
@@ -383,7 +386,13 @@ export default function AdminDashboard({
   }
 
   const pageHeader =
-    activePage === 'Send test toll'
+    activePage === 'Reports'
+      ? {
+          eyebrow: 'ADMIN TOOLS',
+          title: 'Toll reports',
+          subtitle: 'Review tolls that drivers and fleet managers say are wrong.',
+        }
+      : activePage === 'Send test toll'
       ? {
           eyebrow: 'ADMIN TOOLS',
           title: 'Send a test toll',
@@ -563,7 +572,9 @@ export default function AdminDashboard({
               onClick={() => openPage(item)}
             >
               <span className="nav-marker" />
-              {item}
+              {item === 'Reports' && disputes.openCount > 0
+                ? `Reports (${disputes.openCount})`
+                : item}
             </button>
           ))}
         </nav>
@@ -603,7 +614,9 @@ export default function AdminDashboard({
           </div>
         </header>
 
-        {activePage === 'Send test toll' ? (
+        {activePage === 'Reports' ? (
+          <AdminDisputesPage dashboard={disputes} />
+        ) : activePage === 'Send test toll' ? (
           <AdminTestTollPage apiBaseUrl={apiBaseUrl} users={users} fetchUser={fetchUser} />
         ) : selectedId ? (
           <UserDetail
@@ -621,4 +634,4 @@ export default function AdminDashboard({
       </main>
     </div>
   );
-}
+}

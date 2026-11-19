@@ -4,7 +4,9 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import FleetMembership, FleetOrganization, Notification, Profile, TollTransaction, Vehicle
+from .models import (
+    FleetMembership, FleetOrganization, Notification, Profile, TollDispute, TollTransaction, Vehicle,
+)
 from django.db.models import Sum
 from .payment_links import payment_url_for
 
@@ -158,18 +160,25 @@ class TollTransactionSerializer(serializers.ModelSerializer):
     agency_name = serializers.CharField(source='toll_agency.name', read_only=True)
     agency_payment_url = serializers.SerializerMethodField()
     agency_integrated = serializers.BooleanField(source='toll_agency.is_integrated', read_only=True)
+    dispute_status = serializers.SerializerMethodField()
 
     class Meta:
         model = TollTransaction
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
             'agency_payment_url', 'agency_integrated', 'location', 'amount', 'timestamp', 'due_date', 'status',
-            'paid_at',
+            'paid_at', 'dispute_status',
         ]
         read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name', 'paid_at']
 
     def get_agency_payment_url(self, obj):
         return payment_url_for(obj.toll_agency.name)
+
+    def get_dispute_status(self, obj):
+        """Status of the newest report on this toll ('open', 'resolved',
+        'rejected') or None. Querysets prefetch 'disputes' so this is free."""
+        disputes = list(obj.disputes.all())
+        return disputes[0].status if disputes else None
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -279,3 +288,65 @@ class AdminCreateTollSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=TollTransaction.STATUS_CHOICES, default='unpaid')
     timestamp = serializers.DateTimeField(required=False)
     due_date = serializers.DateField(required=False, allow_null=True)
+
+# ----------------------------- toll reports (disputes) -----------------------------
+
+class TollDisputeCreateSerializer(serializers.Serializer):
+    reason = serializers.ChoiceField(choices=TollDispute.REASON_CHOICES)
+    description = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
+
+    def validate(self, attrs):
+        attrs['description'] = (attrs.get('description') or '').strip()
+        if attrs['reason'] == 'other' and len(attrs['description']) < 10:
+            raise serializers.ValidationError(
+                {'description': 'Please describe the problem (at least 10 characters).'}
+            )
+        return attrs
+
+
+class TollDisputeSerializer(serializers.ModelSerializer):
+    """What a reporter sees about their own report."""
+    reason_label = serializers.CharField(source='get_reason_display', read_only=True)
+    location = serializers.CharField(source='toll.location', read_only=True)
+    amount = serializers.DecimalField(source='toll.amount', max_digits=8, decimal_places=2, read_only=True)
+    agency_name = serializers.CharField(source='toll.toll_agency.name', read_only=True)
+    vehicle_plate = serializers.CharField(source='toll.vehicle.license_plate', read_only=True)
+    toll_timestamp = serializers.DateTimeField(source='toll.timestamp', read_only=True)
+
+    class Meta:
+        model = TollDispute
+        fields = [
+            'id', 'toll', 'reason', 'reason_label', 'description', 'status', 'admin_response',
+            'created_at', 'resolved_at', 'location', 'amount', 'agency_name', 'vehicle_plate',
+            'toll_timestamp',
+        ]
+        read_only_fields = fields
+
+
+class AdminTollDisputeSerializer(TollDisputeSerializer):
+    """Same, plus who reported it and whose toll it is, for the admin queue."""
+    reporter_name = serializers.SerializerMethodField()
+    reporter_email = serializers.EmailField(source='reporter.email', read_only=True)
+    owner_email = serializers.EmailField(source='toll.vehicle.user.email', read_only=True)
+    toll_status = serializers.CharField(source='toll.status', read_only=True)
+
+    class Meta(TollDisputeSerializer.Meta):
+        fields = TollDisputeSerializer.Meta.fields + [
+            'reporter_name', 'reporter_email', 'owner_email', 'toll_status',
+        ]
+        read_only_fields = fields
+
+    def get_reporter_name(self, obj):
+        full = f'{obj.reporter.first_name} {obj.reporter.last_name}'.strip()
+        return full or obj.reporter.get_username()
+
+
+class AdminTollDisputeDecisionSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=['resolved', 'rejected'])
+    admin_response = serializers.CharField(max_length=1000)
+
+    def validate_admin_response(self, value):
+        value = value.strip()
+        if len(value) < 5:
+            raise serializers.ValidationError('Write a short explanation for the reporter.')
+        return value

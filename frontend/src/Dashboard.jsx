@@ -187,6 +187,7 @@ export default function Dashboard({
         syncing,
         syncError,
         markPaid,
+        reportToll,
     } = useTolls(apiBaseUrl);
 
     const {
@@ -260,6 +261,7 @@ export default function Dashboard({
                             setPayingTollId(id);
                             setActivePage('Pay Toll');
                         }}
+                        onReport={reportToll}
                     />
                 );
             case 'Pay Toll':
@@ -578,4 +580,4 @@ export default function Dashboard({
 
         </div>
     );
-}
+}

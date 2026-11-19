@@ -82,6 +82,9 @@ def send_due_reminders(today=None):
     owed = list(
         TollTransaction.objects
         .filter(status__in=OWED_STATUSES, due_date__isnull=False, due_date__lte=soon_cutoff)
+        # A toll someone has reported as wrong is not nagged about until an
+        # admin has decided the report.
+        .exclude(disputes__status="open")
         .select_related("vehicle", "vehicle__user", "toll_agency")
         .order_by("due_date")
     )
@@ -173,4 +176,4 @@ def confirm_toll_paid(toll, confirmed_by=None):
     receipt_sent = bool(recipient.email) and bool(
         send_payment_receipt_email(recipient, toll, paid_for=owner if by_other else None)
     )
-    return True, receipt_sent
+    return True, receipt_sent
