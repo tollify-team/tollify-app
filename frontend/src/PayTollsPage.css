@@ -595,7 +595,8 @@
   text-align: center;
 }
 
-.pt-empty h2 {
+.pt-empty h2,
+.pt-empty h3 {
   font-size: 1.3rem;
 }
 
@@ -701,5 +702,96 @@
 
   .pt-external-list li {
     flex-wrap: wrap;
+  }
+}
+
+/* ------------------------------ fleet: paying for ----------------------------- */
+
+.pt-step-head__tools {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.pt-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 220px;
+}
+
+.pt-scope label {
+  color: var(--pt-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pt-scope select {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--pt-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--pt-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.pt-scope select:focus-visible {
+  outline: 2px solid var(--pt-green);
+  outline-offset: 1px;
+}
+
+/* ---------------------------- fleet: ask the manager --------------------------- */
+
+.pt-request-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--pt-line);
+  border-radius: 10px;
+  background: var(--pt-green-wash);
+}
+
+.pt-request-bar p {
+  margin: 0;
+  flex: 1 1 260px;
+  color: var(--pt-ink);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.pt-request-bar .pt-request-bar__notice {
+  flex-basis: 100%;
+  color: var(--pt-green);
+  font-weight: 600;
+}
+
+.pt-request-bar .pt-request-bar__error {
+  flex-basis: 100%;
+  color: var(--pt-red-ink);
+  font-weight: 600;
+}
+
+.pt-request-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pt-requested {
+  color: var(--pt-green);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .pt-scope {
+    width: 100%;
   }
 }
