@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 from .payment_rules import payment_window_days
@@ -129,12 +130,57 @@ class TollTransaction(models.Model):
         return f'{self.vehicle} - {self.amount} ({self.status})'
 
 
+class TollDispute(models.Model):
+    """A driver or fleet manager telling Tollify that a toll looks wrong.
+    Admins review it, answer it, and the reporter is told the outcome. While
+    one is open the toll is not sent due-date reminders."""
+    REASON_CHOICES = [
+        ('wrong_amount', 'The amount is wrong'),
+        ('not_my_vehicle', 'This was not my vehicle'),
+        ('duplicate_charge', 'I was charged twice'),
+        ('wrong_location', 'Wrong location or time'),
+        ('already_paid', 'I already paid this'),
+        ('other', 'Something else'),
+    ]
+    STATUS_CHOICES = [
+        ('open', 'Open'),
+        ('resolved', 'Resolved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    toll = models.ForeignKey(TollTransaction, on_delete=models.CASCADE, related_name='disputes')
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='toll_disputes')
+    reason = models.CharField(max_length=30, choices=REASON_CHOICES)
+    description = models.TextField(max_length=1000, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='open')
+    admin_response = models.TextField(max_length=1000, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='resolved_toll_disputes',
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        constraints = [
+            # Two people (or two clicks) cannot open the same toll twice.
+            models.UniqueConstraint(
+                fields=['toll'], condition=Q(status='open'), name='one_open_dispute_per_toll'
+            ),
+        ]
+
+    def __str__(self):
+        return f'toll #{self.toll_id}: {self.reason} ({self.status})'
+
+
 class Notification(models.Model):
     TYPE_CHOICES = [
         ('new_toll', 'New toll detected'),
         ('payment_due', 'Payment due'),
         ('payment_overdue', 'Payment overdue'),
         ('payment_confirmed', 'Payment confirmed'),
+        ('dispute_update', 'Toll report update'),
     ]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
@@ -202,4 +248,4 @@ class FleetMembership(models.Model):
         unique_together = ('fleet', 'user')
 
     def __str__(self):
-        return f'{self.user} in {self.fleet} as {self.role}'
+        return f'{self.user} in {self.fleet} as {self.role}'

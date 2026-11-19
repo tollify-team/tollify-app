@@ -10,6 +10,8 @@ Endpoints (all need an active session of a staff user):
     GET    /api/admin/users/        every registered user
     GET    /api/admin/users/<id>/   one user's profile details
     DELETE /api/admin/users/<id>/   permanently delete that user
+    GET    /api/admin/disputes/       every toll report, newest first
+    PATCH  /api/admin/disputes/<id>/  decide one: {status, admin_response}
 """
 
 import logging
@@ -23,8 +25,10 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .disputes import DisputeAlreadyDecided, decide_dispute
 from .emails import send_account_deleted_email
-from .models import FleetOrganization, TollTransaction
+from .models import FleetOrganization, TollDispute, TollTransaction
+from .serializers import AdminTollDisputeDecisionSerializer, AdminTollDisputeSerializer
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -139,3 +143,34 @@ class AdminUserDetailView(AdminBase):
             send_account_deleted_email(email, first_name)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+_DISPUTE_RELATED = ('toll', 'toll__vehicle', 'toll__vehicle__user', 'toll__toll_agency', 'reporter')
+
+
+class AdminDisputeListView(AdminBase):
+    def get(self, request):
+        disputes = (
+            TollDispute.objects.select_related(*_DISPUTE_RELATED)
+            .order_by('-created_at', '-id')[:500]
+        )
+        return Response(AdminTollDisputeSerializer(disputes, many=True).data)
+
+
+class AdminDisputeDetailView(AdminBase):
+    def patch(self, request, pk):
+        dispute = get_object_or_404(TollDispute.objects.select_related(*_DISPUTE_RELATED), pk=pk)
+        serializer = AdminTollDisputeDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            dispute = decide_dispute(
+                dispute, request.user,
+                serializer.validated_data['status'], serializer.validated_data['admin_response'],
+            )
+        except DisputeAlreadyDecided:
+            return Response(
+                {'detail': 'This report was already decided.', 'code': 'already_decided'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        logger.info("Admin %s %s toll report #%s", request.user.get_username(), dispute.status, dispute.pk)
+        return Response(AdminTollDisputeSerializer(dispute).data)
