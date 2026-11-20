@@ -285,7 +285,10 @@ export default function PayTollsPage({
 
   // paidIds hides tolls we just paid until the reloaded list catches up.
   const outstanding = useMemo(
-    () => tolls.filter((t) => t.status !== 'paid' && !paidIds.has(t.id)).sort(byDue),
+    () =>
+      tolls
+        .filter((t) => t.status !== 'paid' && t.status !== 'voided' && !paidIds.has(t.id))
+        .sort(byDue),
     [tolls, paidIds]
   );
 

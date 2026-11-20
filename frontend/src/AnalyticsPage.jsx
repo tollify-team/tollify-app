@@ -121,6 +121,7 @@ export function AnalyticsOverview({ tolls = [], vehicles = [], fleet = false }) 
     if (Number.isNaN(date.getTime()) || (start && date < start) || date >= end) return false;
     if (vehicleId !== 'all' && (!selectedVehicle || !matchesVehicle(toll, selectedVehicle))) return false;
     if (agency !== 'all' && agencyOf(toll) !== agency) return false;
+    if (String(toll.status || '').toLowerCase() === 'voided') return false; // cancelled, not spending
     if (status !== 'all' && String(toll.status || '').toLowerCase() !== status) return false;
     return true;
   }), [tolls, period, vehicleId, agency, status, vehicles]);

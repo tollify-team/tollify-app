@@ -100,6 +100,10 @@ class TollTransaction(models.Model):
         ('paid', 'Paid'),
         ('unpaid', 'Unpaid'),
         ('pending', 'Pending'),
+        # An admin decided the toll was wrong and cancelled it (see
+        # disputes.decide_dispute). It is never owed, paid, reminded about or
+        # counted in spending totals.
+        ('voided', 'Voided'),
     ]
 
     external_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
@@ -111,6 +115,7 @@ class TollTransaction(models.Model):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
     paid_at = models.DateTimeField(null=True, blank=True)
+    voided_at = models.DateTimeField(null=True, blank=True)
     # Set when the toll was paid through Tollify's own checkout.
     payment = models.ForeignKey(
         Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name='tolls'
@@ -159,6 +164,8 @@ class TollDispute(models.Model):
         related_name='resolved_toll_disputes',
     )
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # True when the admin resolved this report by voiding the toll.
+    voided_toll = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -248,4 +255,4 @@ class FleetMembership(models.Model):
         unique_together = ('fleet', 'user')
 
     def __str__(self):
-        return f'{self.user} in {self.fleet} as {self.role}'
+        return f'{self.user} in {self.fleet} as {self.role}'

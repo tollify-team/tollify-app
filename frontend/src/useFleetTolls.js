@@ -131,7 +131,7 @@ async function getJson(apiBaseUrl, path) {
       toll.amount !== '' &&
       Number.isFinite(Number(toll.amount)) &&
       Number(toll.amount) >= 0 &&
-      ['paid', 'unpaid', 'pending'].includes(toll.status)
+      ['paid', 'unpaid', 'pending', 'voided'].includes(toll.status)
     );
 
   if (!valid) {
@@ -180,7 +180,7 @@ export function useFleetTolls(apiBaseUrl = '') {
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  
+
   useEffect(() => {
     let cancelled = false;
 
@@ -267,4 +267,4 @@ export function useFleetTolls(apiBaseUrl = '') {
   }, [apiBaseUrl]);
 
   return { tolls, loading, loadError, reload, markPaid, reportToll };
-}
+}

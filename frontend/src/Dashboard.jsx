@@ -206,6 +206,7 @@ export default function Dashboard({
 
     const tollsThisMonth = tolls.filter((toll) => {
         const tollDate = new Date(toll.timestamp);
+        if (toll.status === 'voided') return false; // cancelled tolls are not spending
 
         return (
             tollDate.getMonth() === now.getMonth() &&
@@ -580,4 +581,4 @@ export default function Dashboard({
 
         </div>
     );
-}
+}

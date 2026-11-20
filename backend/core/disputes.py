@@ -20,7 +20,7 @@ from .emails import (
     send_dispute_received_email,
     send_dispute_update_email,
 )
-from .models import Notification, TollDispute
+from .models import Notification, TollDispute, TollTransaction
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,11 @@ class DisputeAlreadyOpen(Exception):
 
 class DisputeAlreadyDecided(Exception):
     """An admin (or another request) already decided this report."""
+
+
+class TollNotVoidable(Exception):
+    """Only a toll that is still owed (unpaid or pending) can be voided. A paid
+    toll would need a refund, which Tollify does not do."""
 
 
 def _short(toll):
@@ -72,10 +77,17 @@ def open_dispute(toll, reporter, reason, description=""):
     return dispute
 
 
-def decide_dispute(dispute, admin, status, response):
+def decide_dispute(dispute, admin, status, response, void_toll=False):
     """status is 'resolved' or 'rejected'. Only an open report can be decided,
     and only once: the conditional UPDATE means a double click or two admins at
-    once cannot send two emails."""
+    once cannot send two emails.
+
+    void_toll (only with 'resolved') also cancels the toll: its status becomes
+    'voided', so the driver no longer owes it. If the toll is already paid or
+    voided, TollNotVoidable is raised and NOTHING is changed (the report stays
+    open), because everything below runs in one transaction."""
+    if void_toll and status != "resolved":
+        raise ValueError("Only a resolved report can void a toll.")
     now = timezone.now()
     with transaction.atomic():
         changed = (
@@ -84,9 +96,18 @@ def decide_dispute(dispute, admin, status, response):
         )
         if not changed:
             raise DisputeAlreadyDecided()
+        if void_toll:
+            voided = TollTransaction.objects.filter(
+                pk=dispute.toll_id, status__in=("unpaid", "pending")
+            ).update(status="voided", voided_at=now)
+            if not voided:
+                raise TollNotVoidable()  # rolls the whole transaction back
+            TollDispute.objects.filter(pk=dispute.pk).update(voided_toll=True)
         dispute.refresh_from_db()
         toll = dispute.toll
         verdict = "resolved" if status == "resolved" else "closed without changes"
+        if dispute.voided_toll:
+            verdict = "resolved and the toll was voided, so you no longer owe it"
         notes = [Notification(
             user=dispute.reporter, transaction=toll, type="dispute_update",
             message=f"Your report about the {_short(toll)} was {verdict}. {dispute.admin_response}"[:255],

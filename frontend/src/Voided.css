@@ -1,0 +1,37 @@
+/* Voided tolls: an admin cancelled the toll after a report, so nothing is owed. */
+
+.status-voided {
+  background: var(--fog-200, #e6e9ec);
+  color: var(--ink-600, #5b6670);
+  text-decoration: line-through;
+}
+
+.fleet-status--voided {
+  background: var(--fog-200, #e6e9ec);
+  color: var(--ink-600, #5b6670);
+  text-decoration: line-through;
+}
+
+.toll-voided-note {
+  color: var(--ink-600, #5b6670);
+  font-size: 0.72rem;
+}
+
+.dispute-void-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.2rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.dispute-void-option input {
+  margin-top: 0.15rem;
+}
+
+.dispute-void-option small {
+  display: block;
+  color: var(--ink-600, #5b6670);
+  font-size: 0.72rem;
+}

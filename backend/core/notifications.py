@@ -147,7 +147,7 @@ def confirm_toll_paid(toll, confirmed_by=None):
         changed = (
             TollTransaction.objects
             .filter(pk=toll.pk)
-            .exclude(status="paid")
+            .exclude(status__in=("paid", "voided"))
             .update(status="paid", paid_at=timezone.now())
         )
         if changed:
@@ -166,7 +166,8 @@ def confirm_toll_paid(toll, confirmed_by=None):
                 )
             ])
 
-    toll.status = "paid"  # keep the in-memory object in step with the database
+    if changed or toll.status == "paid":
+        toll.status = "paid"  # keep the in-memory object in step with the database
     if changed:
         toll.refresh_from_db(fields=["paid_at"])
     if not changed:
@@ -176,4 +177,4 @@ def confirm_toll_paid(toll, confirmed_by=None):
     receipt_sent = bool(recipient.email) and bool(
         send_payment_receipt_email(recipient, toll, paid_for=owner if by_other else None)
     )
-    return True, receipt_sent
+    return True, receipt_sent
