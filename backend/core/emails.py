@@ -346,11 +346,16 @@ def send_dispute_admin_alert_email(admin, dispute):
 def send_dispute_update_email(user, dispute):
     """Tells the reporter how an admin decided their report."""
     outcome = "resolved" if dispute.status == "resolved" else "closed without changes"
+    voided_line = (
+        "This toll was voided, so you do not owe it and it will not be charged.\n\n"
+        if dispute.voided_toll else ""
+    )
     return send_email(
         user.email,
         f"Your toll report was {outcome}",
         f"Hi {user.first_name or 'there'},\n\n"
         f"A Tollify admin reviewed your report and marked it {outcome}.\n\n"
+        f"{voided_line}"
         f"{_dispute_toll_block(dispute)}\n"
         f"Admin response:\n  {dispute.admin_response}\n\n"
         f"See your tolls at {settings.FRONTEND_URL}\n\n"

@@ -57,10 +57,9 @@ from rest_framework import permissions
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
- 
+
 from .models import FleetMembership, TollTransaction, Vehicle
- 
- 
+
 
 class VehicleViewSet(viewsets.ModelViewSet):
     # GET    /api/vehicles/       list your vehicles
@@ -102,6 +101,9 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'], url_path='mark-paid')
     def mark_paid(self, request, pk=None):
         toll = self.get_object()  # 404s unless the toll belongs to this user
+        if toll.status == 'voided':
+            return Response({'error': 'This toll was voided. There is nothing to pay.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         # confirm_toll_paid (notifications.py) is the single place a toll
         # becomes paid. It records the in-app alert and emails the receipt
@@ -112,6 +114,7 @@ class TollTransactionViewSet(viewsets.ReadOnlyModelViewSet):
         data = dict(self.get_serializer(toll).data)
         data['receipt_emailed'] = receipt_sent
         return Response(data)
+
 
 class SyncTollsView(APIView):
     """Pulls mock toll events for every vehicle the logged-in user owns,
@@ -153,6 +156,7 @@ class SyncTollsView(APIView):
         notify_new_tolls(request.user, new_tolls)
 
         return Response({"new_tolls": created_count})
+
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     # GET /api/notifications/       list your alerts
@@ -217,12 +221,12 @@ def verify_email(request):
 
 def user_data(user):
     profile = getattr(user, 'profile', None)
- 
+
     fleet_name = None
     if profile and profile.role == 'fleet_manager':
         owned = user.owned_fleets.first()
         fleet_name = owned.name if owned else None
- 
+
     return {
         "id": user.pk,
         "username": user.get_username(),
@@ -279,10 +283,10 @@ def login_view(request):
         username = matches[0].get_username()
 
     if (
-        not isinstance(username, str)
-        or not username.strip()
-        or not isinstance(password, str)
-        or not password
+            not isinstance(username, str)
+            or not username.strip()
+            or not isinstance(password, str)
+            or not password
     ):
         return JsonResponse(
             {"error": "Username and password are required."},
@@ -421,9 +425,9 @@ def password_reset_confirm(request):
     password = data.get("password")
 
     if (
-        not isinstance(uid, str) or not uid
-        or not isinstance(token, str) or not token
-        or not isinstance(password, str) or not password
+            not isinstance(uid, str) or not uid
+            or not isinstance(token, str) or not token
+            or not isinstance(password, str) or not password
     ):
         return JsonResponse(
             {"error": "uid, token and password are required."},
@@ -469,6 +473,7 @@ def password_reset_confirm(request):
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 
+
 class SpendingAnalyticsView(generics.GenericAPIView):
     queryset = TollTransaction.objects.none()
     authentication_classes = [SessionAuthentication]
@@ -478,6 +483,7 @@ class SpendingAnalyticsView(generics.GenericAPIView):
         data = (
             TollTransaction.objects
             .filter(vehicle__user=request.user)
+            .exclude(status='voided')  # a cancelled toll is not spending
             .annotate(month=TruncMonth('timestamp'))
             .values('month')
             .annotate(total=Sum('amount'))
@@ -489,23 +495,23 @@ class SpendingAnalyticsView(generics.GenericAPIView):
         ]
         return Response(results)
 
+
 class IsFleetManager(permissions.BasePermission):
     def has_permission(self, request, view):
         profile = getattr(request.user, 'profile', None)
         return bool(
             profile and profile.role == 'fleet_manager' and request.user.owned_fleets.exists()
         )
- 
- 
+
+
 def _managed_fleet(request):
     return request.user.owned_fleets.first()
- 
- 
+
+
 class FleetMemberViewSet(viewsets.ViewSet):
- 
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated, IsFleetManager]
- 
+
     def list(self, request):
         fleet = _managed_fleet(request)
         memberships = (
@@ -514,7 +520,7 @@ class FleetMemberViewSet(viewsets.ViewSet):
             .order_by('user__first_name')
         )
         return Response(FleetMemberSerializer(memberships, many=True).data)
- 
+
     def retrieve(self, request, pk=None):
         fleet = _managed_fleet(request)
         membership = get_object_or_404(
@@ -532,7 +538,7 @@ class FleetMemberViewSet(viewsets.ViewSet):
             "vehicles": VehicleSerializer(vehicles, many=True).data,
             "tolls": TollTransactionSerializer(tolls, many=True).data,
         })
- 
+
     def partial_update(self, request, pk=None):
         fleet = _managed_fleet(request)
         membership = get_object_or_404(
@@ -543,7 +549,7 @@ class FleetMemberViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(FleetMemberSerializer(membership).data)
- 
+
     def destroy(self, request, pk=None):
         fleet = _managed_fleet(request)
         membership = get_object_or_404(FleetMembership, fleet=fleet, user__pk=pk)
@@ -554,15 +560,14 @@ class FleetMemberViewSet(viewsets.ViewSet):
             )
         membership.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
- 
- 
-class FleetVehicleViewSet(viewsets.ModelViewSet):
 
+
+class FleetVehicleViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'patch', 'head', 'options']
     serializer_class = FleetVehicleSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated, IsFleetManager]
- 
+
     def get_queryset(self):
         fleet = _managed_fleet(self.request)
         return (
@@ -570,15 +575,19 @@ class FleetVehicleViewSet(viewsets.ModelViewSet):
             .select_related('user')
             .order_by('id')
         )
+
+
 class FleetAnalyticsView(APIView):
- 
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated, IsFleetManager]
- 
+
     def get(self, request):
         fleet = _managed_fleet(request)
-        base = TollTransaction.objects.filter(vehicle__user__fleet_memberships__fleet=fleet)
- 
+        base = (
+            TollTransaction.objects.filter(vehicle__user__fleet_memberships__fleet=fleet)
+            .exclude(status='voided')  # a cancelled toll is not spending
+        )
+
         monthly = [
             {"month": e["month"].strftime("%Y-%m"), "total": float(e["total"])}
             for e in (
@@ -588,7 +597,7 @@ class FleetAnalyticsView(APIView):
                 .order_by('month')
             )
         ]
- 
+
         by_member = [
             {
                 "user_id": e["vehicle__user__id"],
@@ -602,12 +611,12 @@ class FleetAnalyticsView(APIView):
                 .order_by('-total')
             )
         ]
- 
+
         by_status = {
             e['status']: {"total": float(e['total']), "count": e['count']}
             for e in base.values('status').annotate(total=Sum('amount'), count=Count('id'))
         }
- 
+
         return Response({
             "total_spend": float(base.aggregate(total=Sum('amount'))['total'] or 0),
             "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
@@ -616,24 +625,26 @@ class FleetAnalyticsView(APIView):
             "by_member": by_member,
             "by_status": by_status,
         })
+
+
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
- 
+
 from .models import FleetMembership, Vehicle
- 
- 
+
+
 @never_cache
 @require_GET
 def fleet_info(request):
     """GET /api/auth/fleet/info/ - the manager's join code + headline counts."""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "Authentication required."}, status=401)
- 
+
     fleet = request.user.owned_fleets.first()
     if not fleet:
         return JsonResponse({"error": "Not a fleet manager."}, status=403)
- 
+
     return JsonResponse({
         "name": fleet.name,
         "join_code": fleet.join_code,
@@ -641,42 +652,41 @@ def fleet_info(request):
         "vehicle_count": Vehicle.objects.filter(user__fleet_memberships__fleet=fleet).count(),
     })
 
+
 import uuid
- 
+
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
- 
+
 from .models import TollAgency
 from .notifications import notify_new_tolls
 from .serializers import AdminCreateTollSerializer, TollAgencySerializer
- 
- 
+
+
 class AdminTollAgenciesView(generics.ListAPIView):
- 
     serializer_class = TollAgencySerializer
     queryset = TollAgency.objects.all().order_by('name')
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAdminUser]
- 
- 
+
+
 class AdminCreateTestTollView(APIView):
- 
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAdminUser]
- 
+
     def post(self, request):
         serializer = AdminCreateTollSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
- 
+
         vehicle = data['vehicle']
         agency, _ = TollAgency.objects.get_or_create(
             name=data['agency_name'], state=data['agency_state'],
         )
- 
+
         toll = TollTransaction.objects.create(
             vehicle=vehicle,
             toll_agency=agency,
@@ -687,45 +697,45 @@ class AdminCreateTestTollView(APIView):
             due_date=data.get('due_date'),
             external_id=f"admin-test-{uuid.uuid4().hex}",
         )
- 
+
         notify_new_tolls(vehicle.user, [toll])  # same alert/email pipeline as a real sync
- 
+
         return Response(TollTransactionSerializer(toll).data, status=status.HTTP_201_CREATED)
+
 
 from django.contrib.auth import get_user_model
 from rest_framework import permissions, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
- 
+
 from .emails import send_fleet_invite_email
 from .models import FleetMembership
 from .serializers import FleetInviteCreateSerializer
- 
- 
+
+
 class FleetInviteView(APIView):
- 
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated, IsFleetManager]
- 
+
     def post(self, request):
         fleet = _managed_fleet(request)
         serializer = FleetInviteCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         emails = serializer.validated_data['emails']
- 
+
         User = get_user_model()
         results = []
- 
+
         for email in emails:
             if FleetMembership.objects.filter(fleet=fleet, user__email__iexact=email).exists():
                 results.append({"email": email, "status": "error", "message": "Already in your fleet."})
                 continue
- 
+
             existing_user = User.objects.filter(email__iexact=email).first()
             if existing_user and (
-                FleetMembership.objects.filter(user=existing_user).exists()
-                or existing_user.owned_fleets.exists()
+                    FleetMembership.objects.filter(user=existing_user).exists()
+                    or existing_user.owned_fleets.exists()
             ):
                 results.append({
                     "email": email,
@@ -733,20 +743,21 @@ class FleetInviteView(APIView):
                     "message": "This email is already associated with a fleet.",
                 })
                 continue
- 
+
             send_fleet_invite_email(fleet, email)  # never raises; failures are logged
             results.append({"email": email, "status": "sent", "message": "Invite sent."})
- 
+
         return Response(results, status=status.HTTP_200_OK)
+
 
 class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
     # GET  /api/fleet/tolls/                list every toll on the fleet's vehicles
     # POST /api/fleet/tolls/<id>/mark-paid/ confirm payment of one of them
- 
+
     serializer_class = TollTransactionSerializer
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated, IsFleetManager]
- 
+
     def get_queryset(self):
         fleet = _managed_fleet(self.request)
         return (
@@ -768,6 +779,9 @@ class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
         # fleet (see get_queryset), so any other toll is a 404, and anyone who
         # is not a fleet manager is stopped by IsFleetManager above.
         toll = self.get_object()
+        if toll.status == 'voided':
+            return Response({'error': 'This toll was voided. There is nothing to pay.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         # Same single place a toll becomes paid as for individual users, so a
         # toll is confirmed once: one alert and one receipt email, however many
@@ -786,6 +800,8 @@ class FleetTollViewSet(viewsets.ReadOnlyModelViewSet):
 def _report_toll(request, toll):
     """Shared by the driver and fleet-manager report endpoints. The caller has
     already proven (via get_object) that this person may see this toll."""
+    if toll.status == 'voided':
+        return Response({"error": "This toll was already voided."}, status=status.HTTP_400_BAD_REQUEST)
     serializer = TollDisputeCreateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:

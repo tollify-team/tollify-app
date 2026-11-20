@@ -123,7 +123,7 @@ async function fetchJson(
         toll.amount !== '' &&
         Number.isFinite(Number(toll.amount)) &&
         Number(toll.amount) >= 0 &&
-        ['paid', 'unpaid', 'pending'].includes(toll.status)
+        ['paid', 'unpaid', 'pending', 'voided'].includes(toll.status)
       );
 
     if (!valid) {
@@ -330,4 +330,4 @@ export function useTolls(apiBaseUrl = '') {
     markPaid,
     reportToll,
   };
-}
+}

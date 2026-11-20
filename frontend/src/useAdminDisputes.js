@@ -15,7 +15,7 @@ async function getCsrfToken(apiBaseUrl) {
 
 /** Admin-only: every toll report, plus a way to decide one.
  *  GET   /api/admin/disputes/        -> list
- *  PATCH /api/admin/disputes/<id>/   -> { status: 'resolved'|'rejected', admin_response } */
+ *  PATCH /api/admin/disputes/<id>/   -> { status: 'resolved'|'rejected', admin_response, void_toll? } */
 export function useAdminDisputes(apiBaseUrl = '') {
   const [disputes, setDisputes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,16 +64,23 @@ export function useAdminDisputes(apiBaseUrl = '') {
   }, []);
 
   const decide = useCallback(
-    async (id, status, adminResponse) => {
+    async (id, status, adminResponse, voidToll = false) => {
       const csrfToken = await getCsrfToken(apiBaseUrl);
       const response = await fetch(`${apiBaseUrl}/api/admin/disputes/${id}/`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ status, admin_response: adminResponse }),
+        body: JSON.stringify({ status, admin_response: adminResponse, void_toll: voidToll }),
       });
       const data = await response.json().catch(() => ({}));
 
+      if (response.status === 409 && data.code === 'not_voidable') {
+        // The toll got paid (or voided) meanwhile. The report is still open.
+        reload();
+        throw new Error(
+          'This toll is already paid or voided, so it can\u2019t be voided. Resolve it without voiding.',
+        );
+      }
       if (response.status === 409) {
         // Someone else decided it first: show the current state.
         reload();

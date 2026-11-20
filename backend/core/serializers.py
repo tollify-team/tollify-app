@@ -167,7 +167,7 @@ class TollTransactionSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'vehicle', 'vehicle_plate', 'vehicle_state', 'toll_agency', 'agency_name',
             'agency_payment_url', 'agency_integrated', 'location', 'amount', 'timestamp', 'due_date', 'status',
-            'paid_at', 'dispute_status',
+            'paid_at', 'voided_at', 'dispute_status',
         ]
         read_only_fields = ['id', 'vehicle_plate', 'vehicle_state', 'agency_name', 'paid_at']
 
@@ -242,7 +242,9 @@ class FleetMemberSerializer(serializers.Serializer):
         return obj.user.vehicles.count()
 
     def get_toll_total(self, obj):
-        total = TollTransaction.objects.filter(vehicle__user=obj.user).aggregate(
+        total = TollTransaction.objects.filter(
+            vehicle__user=obj.user
+        ).exclude(status='voided').aggregate(
             total=Sum('amount')
         )['total']
         return float(total or 0)
@@ -285,7 +287,10 @@ class AdminCreateTollSerializer(serializers.Serializer):
     agency_state = serializers.CharField(max_length=2)
     location = serializers.CharField(max_length=150)
     amount = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=Decimal('0.01'))
-    status = serializers.ChoiceField(choices=TollTransaction.STATUS_CHOICES, default='unpaid')
+    # A toll can only become 'voided' through an admin resolving a report.
+    status = serializers.ChoiceField(
+        choices=[c for c in TollTransaction.STATUS_CHOICES if c[0] != 'voided'], default='unpaid'
+    )
     timestamp = serializers.DateTimeField(required=False)
     due_date = serializers.DateField(required=False, allow_null=True)
 
@@ -317,8 +322,8 @@ class TollDisputeSerializer(serializers.ModelSerializer):
         model = TollDispute
         fields = [
             'id', 'toll', 'reason', 'reason_label', 'description', 'status', 'admin_response',
-            'created_at', 'resolved_at', 'location', 'amount', 'agency_name', 'vehicle_plate',
-            'toll_timestamp',
+            'created_at', 'resolved_at', 'voided_toll', 'location', 'amount', 'agency_name',
+            'vehicle_plate', 'toll_timestamp',
         ]
         read_only_fields = fields
 
@@ -344,6 +349,15 @@ class AdminTollDisputeSerializer(TollDisputeSerializer):
 class AdminTollDisputeDecisionSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=['resolved', 'rejected'])
     admin_response = serializers.CharField(max_length=1000)
+    # Resolve AND cancel the toll so the driver does not have to pay it.
+    void_toll = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        if attrs.get('void_toll') and attrs['status'] != 'resolved':
+            raise serializers.ValidationError(
+                {'void_toll': 'Only a resolved report can void the toll.'}
+            )
+        return attrs
 
     def validate_admin_response(self, value):
         value = value.strip()

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ReportTollModal from './ReportTollModal';
 import './Disputes.css';
+import './Voided.css';
 export default function TollHistoryPage({
   tolls,
   vehicles,
@@ -46,7 +47,7 @@ export default function TollHistoryPage({
 
   // How much time is left to pay a toll that is still owed.
   function describeDue(toll) {
-    if (!toll.due_date || toll.status === 'paid') return null;
+    if (!toll.due_date || toll.status === 'paid' || toll.status === 'voided') return null;
 
     // 'YYYY-MM-DD' from the API: parse as a local date so it never shifts a day.
     const [y, m, d] = toll.due_date.split('-').map(Number);
@@ -118,7 +119,7 @@ export default function TollHistoryPage({
         <div>
           <span className="filter-label">STATUS</span>
           <div className="filter-row">
-            {['all', 'paid', 'unpaid', 'pending'].map((status) => (
+            {['all', 'paid', 'unpaid', 'pending', 'voided'].map((status) => (
               <button
                 key={status}
                 className={statusFilter === status ? 'is-selected' : ''}
@@ -201,7 +202,9 @@ export default function TollHistoryPage({
                             ? toll.paid_at
                               ? `Paid ${new Date(toll.paid_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
                               : 'Paid'
-                            : '—'}
+                            : toll.status === 'voided'
+                              ? 'Cancelled'
+                              : '—'}
                         </span>
                       )}
                     </td>
@@ -214,7 +217,7 @@ export default function TollHistoryPage({
                       </span>
                     </td>
                     <td className="toll-actions">
-                      {toll.status !== 'paid' && (
+                      {toll.status !== 'paid' && toll.status !== 'voided' && (
                         <button
                           type="button"
                           className="pay-button"
@@ -223,12 +226,15 @@ export default function TollHistoryPage({
                           Pay
                         </button>
                       )}
-                      {onReport && toll.dispute_status === 'open' && (
+                      {toll.status === 'voided' && (
+                        <span className="toll-voided-note">Voided after a report. Nothing to pay.</span>
+                      )}
+                      {onReport && toll.status !== 'voided' && toll.dispute_status === 'open' && (
                         <span className="status-badge status-reported">
                           Reported
                         </span>
                       )}
-                      {onReport && toll.dispute_status !== 'open' && (
+                      {onReport && toll.status !== 'voided' && toll.dispute_status !== 'open' && (
                         <>
                           {toll.dispute_status === 'resolved' && (
                             <span className="report-note">Report resolved</span>

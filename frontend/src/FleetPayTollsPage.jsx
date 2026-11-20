@@ -91,7 +91,7 @@ export default function FleetPayTollsPage({
     let me = 0;
     const byMember = new Map();
     annotated.forEach((toll) => {
-      if (toll.status === 'paid') return;
+      if (toll.status === 'paid' || toll.status === 'voided') return;
       const cents = toCents(toll.amount);
       all += cents;
       if (toll.owner_is_me) me += cents;

@@ -25,7 +25,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .disputes import DisputeAlreadyDecided, decide_dispute
+from .disputes import DisputeAlreadyDecided, TollNotVoidable, decide_dispute
 from .emails import send_account_deleted_email
 from .models import FleetOrganization, TollDispute, TollTransaction
 from .serializers import AdminTollDisputeDecisionSerializer, AdminTollDisputeSerializer
@@ -166,6 +166,14 @@ class AdminDisputeDetailView(AdminBase):
             dispute = decide_dispute(
                 dispute, request.user,
                 serializer.validated_data['status'], serializer.validated_data['admin_response'],
+                void_toll=serializer.validated_data.get('void_toll', False),
+            )
+        except TollNotVoidable:
+            return Response(
+                {'detail': 'This toll is already paid or voided, so it cannot be voided. '
+                           'Resolve the report without voiding it.',
+                 'code': 'not_voidable'},
+                status=status.HTTP_409_CONFLICT,
             )
         except DisputeAlreadyDecided:
             return Response(

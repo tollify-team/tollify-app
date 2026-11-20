@@ -152,6 +152,8 @@ def pay_tolls(user, toll_ids, expected_total, idempotency_key,
             )
             if len(tolls) != len(toll_ids):
                 raise CheckoutError('Those tolls could not be found.')
+            if any(t.status == 'voided' for t in tolls):
+                raise CheckoutError('One or more of those tolls was voided, so there is nothing to pay. Reload and try again.')
             if any(t.status == 'paid' for t in tolls):
                 raise CheckoutError('One or more of those tolls is already paid. Reload and try again.')
             if any(not t.toll_agency.is_integrated for t in tolls):
