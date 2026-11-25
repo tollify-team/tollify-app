@@ -147,7 +147,7 @@ STATIC_URL = 'static/'
 
 EMAIL_BACKEND = os.environ.get(
     'EMAIL_BACKEND',
-    'django.core.mail.backends.console.EmailBackend',
+    'core.console_email_backend.EmailBackend',
 )
 
 ANYMAIL = {
